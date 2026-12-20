@@ -27,16 +27,29 @@ echo "== applicationId lines after =="
 grep -n "applicationId" "$GRADLE" || true
 grep -qE "^[[:space:]]*applicationId[[:space:]]*=?[[:space:]]*\"$PKG\"" "$GRADLE" || { echo "ERROR: applicationId was not set"; exit 1; }
 
-echo "== app_name before =="
-grep -rn 'name="app_name"' "$P" --include=strings.xml || true
+echo "== name references before =="
+grep -rn --include=AndroidManifest.xml --include=strings.xml --include=build.gradle -E 'app_name|android:label' "$P" || true
+
 CHANGED=0
+
 while IFS= read -r f; do
   sed -i -E "s#(<string name=\"app_name\"[^>]*>)[^<]*(</string>)#\1$APP_NAME\2#" "$f"
   CHANGED=1
-done < <(grep -rl 'name="app_name"' "$P" --include=strings.xml)
-echo "== app_name after =="
-grep -rn 'name="app_name"' "$P" --include=strings.xml || true
-[ "$CHANGED" = "1" ] || { echo "ERROR: app_name not found"; exit 1; }
+done < <(grep -rl --include=strings.xml 'name="app_name"' "$P" || true)
+
+if grep -qE 'resValue[[:space:]]*\(?[[:space:]]*"string"[[:space:]]*,[[:space:]]*"app_name"' "$GRADLE"; then
+  sed -i -E "s#(resValue[[:space:]]*\(?[[:space:]]*\"string\"[[:space:]]*,[[:space:]]*\"app_name\"[[:space:]]*,[[:space:]]*)\"[^\"]*\"#\1\"$APP_NAME\"#" "$GRADLE"
+  CHANGED=1
+fi
+
+while IFS= read -r f; do
+  sed -i -E "s#android:label=\"RetroArch[^\"]*\"#android:label=\"$APP_NAME\"#g" "$f"
+  CHANGED=1
+done < <(grep -rl --include=AndroidManifest.xml -E 'android:label="RetroArch' "$P" || true)
+
+echo "== name references after =="
+grep -rn --include=AndroidManifest.xml --include=strings.xml --include=build.gradle -E 'app_name|android:label' "$P" || true
+[ "$CHANGED" = "1" ] || { echo "ERROR: app name not found in manifest, strings.xml or build.gradle"; exit 1; }
 
 mkdir -p "$P/assets/cores" "$P/assets/info" "$P/assets/overlays/msa"
 
