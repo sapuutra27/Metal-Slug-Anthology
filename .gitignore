@@ -1,0 +1,6 @@
+*.iso
+*.bin
+*.cue
+bios/
+ra/
+out/
