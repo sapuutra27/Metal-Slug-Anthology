@@ -36,26 +36,44 @@ jobs:
       - name: Android SDK licenses and local.properties
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          printf "sdk.dir=%s\nndk.dir=%s\n" "$ANDROID_HOME" "$ANDROID_NDK_LATEST_HOME" > ra/pkg/android/phoenix/local.properties
+          printf "sdk.dir=%s\n" "$ANDROID_HOME" > ra/pkg/android/phoenix/local.properties
+
+      - name: Install the NDK version RetroArch asks for
+        run: |
+          NDKV="$(grep -rhoE "ndkVersion[[:space:]]*=?[[:space:]]*['\"][0-9]+\.[0-9]+\.[0-9]+['\"]" ra/pkg/android/phoenix --include=*.gradle | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1)"
+          echo "ndkVersion: ${NDKV:-not found}"
+          if [ -n "$NDKV" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDKV"
+          fi
 
       - name: Build
         working-directory: ra/pkg/android/phoenix
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set -o pipefail
+          ./gradlew assembleAarch64Debug --no-daemon --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log" || {
+            echo "=========== RINGKASAN ERROR ==========="
+            grep -n -A14 -E "What went wrong|FAILURE:|error:" "$GITHUB_WORKSPACE/build.log" | head -80
+            exit 1
+          }
 
       - name: Collect APKs
         run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
           mkdir -p out
-          find ra/pkg/android/phoenix -name "*.apk" -path "*outputs*" -exec cp -v {} out/ \;
+          find ra/pkg/android/phoenix -name "*.apk" -path "*outputs*" | while read -r f; do
+            b="$(basename "$f" .apk)"
+            cp -v "$f" "out/Metal-Slug-Anthology-${VERSION}-${b#phoenix-}.apk"
+          done
           cp BUILD_INFO.txt out/
           ls -lh out
+          ls out/*.apk
 
       - name: Check 16 KB alignment of native libs
         continue-on-error: true
         run: |
           RE="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          for apk in out/*aarch64*.apk; do
+          for apk in out/*.apk; do
             [ -f "$apk" ] || continue
             d=$(mktemp -d); unzip -q "$apk" 'lib/arm64-v8a/*' -d "$d" || true
             for so in "$d"/lib/arm64-v8a/*.so; do
@@ -68,3 +86,10 @@ jobs:
         with:
           name: msa-apk
           path: out/
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
