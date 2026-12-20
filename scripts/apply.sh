@@ -9,14 +9,23 @@ P="$RA_DIR/pkg/android/phoenix"
 
 [ -d "$P" ] || { echo "ERROR: $P not found"; exit 1; }
 
-echo "== applicationId lines before =="
-grep -rn "applicationId" "$P/build.gradle" || true
+GRADLE="$P/build.gradle"
 
-sed -i -E "s/(applicationId[[:space:]]*=?[[:space:]]*)['\"]com\.retroarch[^'\"]*['\"]/\1\"$PKG\"/" "$P/build.gradle"
+echo "== defaultConfig context =="
+grep -n -A6 "defaultConfig" "$GRADLE" | head -20 || true
+echo "== applicationId lines before =="
+grep -n "applicationId" "$GRADLE" || true
+
+if grep -qE "^[[:space:]]*applicationId[[:space:]]*=?[[:space:]]*['\"]" "$GRADLE"; then
+  sed -i -E "s/^([[:space:]]*applicationId[[:space:]]*=?[[:space:]]*)['\"][^'\"]*['\"]/\1\"$PKG\"/" "$GRADLE"
+else
+  grep -qE "defaultConfig[[:space:]]*\{" "$GRADLE" || { echo "ERROR: defaultConfig block not found in build.gradle"; exit 1; }
+  sed -i -E "0,/defaultConfig[[:space:]]*\{/s//defaultConfig {\n        applicationId \"$PKG\"/" "$GRADLE"
+fi
 
 echo "== applicationId lines after =="
-grep -rn "applicationId" "$P/build.gradle" || true
-grep -q "$PKG" "$P/build.gradle" || { echo "ERROR: applicationId was not changed, check build.gradle format"; exit 1; }
+grep -n "applicationId" "$GRADLE" || true
+grep -qE "^[[:space:]]*applicationId[[:space:]]*=?[[:space:]]*\"$PKG\"" "$GRADLE" || { echo "ERROR: applicationId was not set"; exit 1; }
 
 echo "== app_name before =="
 grep -rn 'name="app_name"' "$P" --include=strings.xml || true
