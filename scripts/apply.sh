@@ -27,6 +27,22 @@ echo "== applicationId lines after =="
 grep -n "applicationId" "$GRADLE" || true
 grep -qE "^[[:space:]]*applicationId[[:space:]]*=?[[:space:]]*\"$PKG\"" "$GRADLE" || { echo "ERROR: applicationId was not set"; exit 1; }
 
+APP_VERSION="$(tr -d '[:space:]' < "$REPO_DIR/VERSION")"
+[ -n "$APP_VERSION" ] || { echo "ERROR: VERSION file is empty"; exit 1; }
+
+sed -i -E "s/^([[:space:]]*)(applicationIdSuffix|versionNameSuffix)/\1\/\/ \2/" "$GRADLE"
+
+if grep -qE "^[[:space:]]*versionName([[:space:]]|=)" "$GRADLE"; then
+  sed -i -E "s/^([[:space:]]*)versionName([[:space:]]|=).*/\1versionName \"$APP_VERSION\"/" "$GRADLE"
+else
+  sed -i -E "0,/defaultConfig[[:space:]]*\{/s//defaultConfig {\n        versionName \"$APP_VERSION\"/" "$GRADLE"
+fi
+grep -qE "versionName \"$APP_VERSION\"" "$GRADLE" || { echo "ERROR: versionName was not set"; exit 1; }
+
+echo "== final id and version lines =="
+grep -nE "applicationId|versionName|versionCode" "$GRADLE" || true
+
+
 echo "== name references before =="
 grep -rn --include=AndroidManifest.xml --include=strings.xml --include=build.gradle -E 'app_name|android:label' "$P" || true
 
