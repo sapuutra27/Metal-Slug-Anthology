@@ -48,6 +48,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     public void onCreate(Bundle b) {
         startLog();
         loadSettings();
+        startRenderer = renderer;
         loadNative();
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams a = getWindow().getAttributes();
@@ -177,7 +178,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
 
     private void updateAutoFit() {
         if (Build.VERSION.SDK_INT < 24) return;
-        if (autoFit == null) autoFit = new MsaAutoFit(MsaVideo.screen(this)[1]);
+        if (autoFit == null) autoFit = new MsaAutoFit(MsaVideo.screen(this)[0], MsaVideo.screen(this)[1], startRenderer == 0);
         autoFit.setSurface(surface);
         if (live && CROP_VALUES[crop].equals("auto") && MsaPrefs.ASPECT_VALUES[aspect].equals("Stretch")) autoFit.start();
         else autoFit.stop();
