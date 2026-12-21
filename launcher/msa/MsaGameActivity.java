@@ -33,6 +33,16 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private int renderer;
     private int fps;
     private int crop;
+    private float cropOffset = 0f;
+    private float cropSpan = 1f;
+    private String shaderPath = "";
+    private final Runnable reapply = new Runnable() {
+        @Override
+        public void run() {
+            shaderPath = "";
+            push();
+        }
+    };
     private int opacity;
     private boolean live;
     private boolean vibrate;
@@ -51,10 +61,8 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         loadNative();
         applyCutout();
         super.onCreate(b);
-        push();
         sharp = Math.max(0, Math.min(3, MsaVideo.parse(MsaPrefs.get(this).getString("sharp", "0"), 0)));
-        startRenderer = renderer;
-        if (sharp > 0) applySharp();
+        push();
     }
 
     @Override
@@ -69,6 +77,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     @Override
     public void onDestroy() {
         if (autoFit != null) autoFit.stop();
+        getWindow().getDecorView().removeCallbacks(reapply);
         closePanel();
         closeEditor(null);
         removeMenuKey();
@@ -169,8 +178,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         if (!live) return;
         try {
             java.util.Map<String, String> m = MsaVideo.frontend(this, MsaPrefs.ASPECT_VALUES[aspect], fps,
-                    Float.parseFloat(OPACITY_VALUES[opacity]),
-                    MsaVideo.parse(CROP_VALUES[crop], 0));
+                    Float.parseFloat(OPACITY_VALUES[opacity]));
             m.put("vibrate_on_keypress", String.valueOf(vibrate));
             m.put("armsx2_upscale", MsaPrefs.UPSCALE_VALUES[upscale]);
             m.put("armsx2_aspect_ratio", MsaPrefs.ASPECT_VALUES[aspect]);
@@ -183,10 +191,24 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     }
 
     private void updateAutoFit() {
+        boolean stretch = MsaPrefs.ASPECT_VALUES[aspect].equals("Stretch");
+        int percent = MsaVideo.parse(CROP_VALUES[crop], 0);
+        cropSpan = stretch && percent > 0 ? 100f / (100f + percent) : 1f;
+        cropOffset = (1f - cropSpan) * 0.5f;
+        applyShader();
         if (Build.VERSION.SDK_INT < 24) return;
-        if (autoFit == null) autoFit = new MsaAutoFit(MsaVideo.screen(this)[0], MsaVideo.screen(this)[1], startRenderer == 0);
+        if (autoFit == null) {
+            autoFit = new MsaAutoFit(startRenderer == 0, new MsaAutoFit.Target() {
+                @Override
+                public void crop(float offset, float span) {
+                    cropOffset = offset;
+                    cropSpan = span;
+                    applyShader();
+                }
+            });
+        }
         autoFit.setSurface(surface);
-        if (live && CROP_VALUES[crop].equals("auto") && MsaPrefs.ASPECT_VALUES[aspect].equals("Stretch")) autoFit.start();
+        if (live && stretch && CROP_VALUES[crop].equals("auto")) autoFit.start();
         else autoFit.stop();
     }
 
@@ -195,6 +217,8 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         super.surfaceChanged(holder, format, width, height);
         surface = holder.getSurface();
         if (autoFit != null) autoFit.setSurface(surface);
+        getWindow().getDecorView().removeCallbacks(reapply);
+        getWindow().getDecorView().postDelayed(reapply, 1000);
     }
 
     @Override
@@ -327,36 +351,40 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         return p;
     }
 
-    private void applySharp() {
+    private void applyShader() {
         if (!live) return;
         String path = "";
-        if (sharp > 0 && startRenderer == 0) {
+        boolean needed = sharp > 0 || cropSpan < 0.999f;
+        String name = "msa_" + sharp + "_" + Math.round(cropOffset * 10000f) + "_" + Math.round(cropSpan * 10000f);
+        if (needed && startRenderer == 0) {
             String slang = "#version 450\nlayout(std140, set = 0, binding = 0) uniform UBO { mat4 MVP; } global;\n"
                     + "layout(push_constant) uniform Push { vec4 SourceSize; } params;\n"
                     + "#pragma stage vertex\nlayout(location = 0) in vec4 Position;\nlayout(location = 1) in vec2 TexCoord;\nlayout(location = 0) out vec2 uv;\n"
-                    + "void main() {\n gl_Position = global.MVP * Position;\n uv = TexCoord;\n}\n"
+                    + "void main() {\n gl_Position = global.MVP * Position;\n uv = vec2(TexCoord.x, " + cropOffset + " + TexCoord.y * " + cropSpan + ");\n}\n"
                     + "#pragma stage fragment\nlayout(location = 0) in vec2 uv;\nlayout(location = 0) out vec4 color;\nlayout(set = 0, binding = 2) uniform sampler2D Source;\n"
                     + "void main() {\n vec2 d = params.SourceSize.zw;\n vec3 c = texture(Source, uv).rgb;\n"
                     + " vec3 n = texture(Source, uv + vec2(d.x, 0.0)).rgb + texture(Source, uv - vec2(d.x, 0.0)).rgb"
                     + " + texture(Source, uv + vec2(0.0, d.y)).rgb + texture(Source, uv - vec2(0.0, d.y)).rgb;\n"
                     + " color = vec4(clamp(c + (4.0 * c - n) * " + (sharp * 0.2f) + ", 0.0, 1.0), 1.0);\n}\n";
-            java.io.File file = new java.io.File(getFilesDir(), "sharp" + sharp + ".slang");
-            java.io.File preset = new java.io.File(getFilesDir(), "sharp" + sharp + ".slangp");
+            java.io.File file = new java.io.File(getFilesDir(), name + ".slang");
+            java.io.File preset = new java.io.File(getFilesDir(), name + ".slangp");
             if (!write(file, slang) || !write(preset, "shaders = \"1\"\nshader0 = \"" + file.getName() + "\"\nfilter_linear0 = \"true\"\n")) return;
             path = preset.getAbsolutePath();
-        } else if (sharp > 0) {
-            String src = "#if defined(VERTEX)\nattribute vec4 VertexCoord;\nattribute vec4 TexCoord;\nuniform mat4 MVPMatrix;\nvarying vec2 uv;\n"
-                    + "void main() {\n gl_Position = MVPMatrix * VertexCoord;\n uv = TexCoord.xy;\n}\n#elif defined(FRAGMENT)\nprecision mediump float;\n"
+        } else if (needed) {
+            String src = "#if defined(VERTEX)\nattribute vec4 VertexCoord;\nattribute vec4 TexCoord;\nuniform mat4 MVPMatrix;\nuniform mediump vec2 TextureSize;\nuniform mediump vec2 InputSize;\nvarying vec2 uv;\n"
+                    + "void main() {\n gl_Position = MVPMatrix * VertexCoord;\n float s = InputSize.y / TextureSize.y;\n uv = vec2(TexCoord.x, (" + cropOffset + " + TexCoord.y / s * " + cropSpan + ") * s);\n}\n#elif defined(FRAGMENT)\nprecision mediump float;\n"
                     + "uniform sampler2D Texture;\nuniform vec2 TextureSize;\nvarying vec2 uv;\n"
                     + "void main() {\n vec2 d = 1.0 / TextureSize;\n vec3 c = texture2D(Texture, uv).rgb;\n"
                     + " vec3 n = texture2D(Texture, uv + vec2(d.x, 0.0)).rgb + texture2D(Texture, uv - vec2(d.x, 0.0)).rgb"
                     + " + texture2D(Texture, uv + vec2(0.0, d.y)).rgb + texture2D(Texture, uv - vec2(0.0, d.y)).rgb;\n"
                     + " gl_FragColor = vec4(clamp(c + (4.0 * c - n) * " + (sharp * 0.2f) + ", 0.0, 1.0), 1.0);\n}\n#endif\n";
-            java.io.File glsl = new java.io.File(getFilesDir(), "sharp" + sharp + ".glsl");
-            java.io.File preset = new java.io.File(getFilesDir(), "sharp" + sharp + ".glslp");
+            java.io.File glsl = new java.io.File(getFilesDir(), name + ".glsl");
+            java.io.File preset = new java.io.File(getFilesDir(), name + ".glslp");
             if (!write(glsl, src) || !write(preset, "shaders = \"1\"\nshader0 = \"" + glsl.getName() + "\"\nfilter_linear0 = \"true\"\n")) return;
             path = preset.getAbsolutePath();
         }
+        if (path.equals(shaderPath)) return;
+        shaderPath = path;
         nativeSet("msa_shader", path);
     }
 
@@ -420,7 +448,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
                 public void move(int d) {
                     sharp = wrap(sharp + d, SHARP.length);
                     keep("sharp", String.valueOf(sharp));
-                    applySharp();
+                    applyShader();
                 }
             });
             row(list, "Anti aliasing", fxaa ? "Aktif" : "Mati", new Step() {

@@ -10,6 +10,10 @@ import android.view.Surface;
 
 @TargetApi(24)
 final class MsaAutoFit {
+    interface Target {
+        void crop(float offset, float span);
+    }
+
     private static final int W = 240;
     private static final int H = 108;
     private static final float MAX_BAR = 0.2f;
@@ -19,8 +23,8 @@ final class MsaAutoFit {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Bitmap frame = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
     private final int[] pixels = new int[W * H];
-    private final int screenHeight;
-    private final int screenWidth;
+    private final Target target;
+    private final boolean vulkan;
 
     private Surface surface;
     private boolean running;
@@ -40,10 +44,10 @@ final class MsaAutoFit {
         }
     };
 
-    MsaAutoFit(int screenWidth, int screenHeight, boolean topOrigin) {
-        this.screenWidth = screenWidth;
-        this.screenHeight = screenHeight;
-        this.topOrigin = topOrigin;
+    MsaAutoFit(boolean vulkan, Target target) {
+        this.vulkan = vulkan;
+        this.topOrigin = vulkan;
+        this.target = target;
     }
 
     void setSurface(Surface s) {
@@ -131,9 +135,13 @@ final class MsaAutoFit {
                     verify = false;
                     return;
                 }
-                topOrigin = !topOrigin;
-                Log.w("MSA", "autofit hasil meleset, balik sumbu y asal=" + (topOrigin ? "atas" : "bawah"));
-                apply(top, bottom);
+                Log.w("MSA", "autofit hasil meleset atas=" + barTop + " bawah=" + barBottom);
+                if (vulkan) {
+                    apply(0f, 1f);
+                } else {
+                    topOrigin = !topOrigin;
+                    apply(top, bottom);
+                }
                 return;
             }
         }
@@ -162,16 +170,7 @@ final class MsaAutoFit {
         seenTop = -1f;
         seenBottom = -1f;
         verify = top != 0f || bottom != 1f;
-        float height = 1f / (bottom - top);
-        float origin = -top * height;
-        float offset = topOrigin ? origin : 1f - height - origin;
-        MsaGameActivity.nativeSet("custom_viewport_x", "0");
-        MsaGameActivity.nativeSet("custom_viewport_width", String.valueOf(screenWidth));
-        MsaGameActivity.nativeSet("custom_viewport_height", String.valueOf(Math.round(height * screenHeight)));
-        MsaGameActivity.nativeSet("custom_viewport_y", String.valueOf(Math.round(offset * screenHeight)));
-        MsaGameActivity.nativeSet("video_force_aspect", "true");
-        MsaGameActivity.nativeSet("video_aspect_ratio_auto", "false");
-        MsaGameActivity.nativeSet("aspect_ratio_index", "23");
+        target.crop(topOrigin ? top : 1f - bottom, bottom - top);
         Log.i("MSA", "autofit atas=" + top + " bawah=" + bottom + " asalAtas=" + topOrigin);
     }
 }

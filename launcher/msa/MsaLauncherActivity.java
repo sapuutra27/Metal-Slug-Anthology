@@ -859,8 +859,7 @@ public class MsaLauncherActivity extends Activity {
         java.util.Map<String, String> video = MsaVideo.frontend(this,
                 prefs.getString(MsaPrefs.ASPECT, "Stretch"),
                 MsaVideo.fpsPosition(prefs),
-                prefs.getFloat(MsaPrefs.OPACITY, 0.8f),
-                MsaVideo.parse(prefs.getString(MsaPrefs.CROP, "0"), 0));
+                prefs.getFloat(MsaPrefs.OPACITY, 0.8f));
         for (java.util.Map.Entry<String, String> e : video.entrySet()) {
             if (e.getKey().equals("input_overlay_opacity")) continue;
             s.append(line(e.getKey(), e.getKey().equals("video_font_enable") ? "true" : e.getValue()));
