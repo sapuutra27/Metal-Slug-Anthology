@@ -145,6 +145,7 @@ static void msa_apply_one(const char *k, const char *v)
 static void msa_apply(void)
 {
    int i;
+   video_state_get_ptr()->hw_render.cache_context = false;
    if (!msa_count)
       return;
    pthread_mutex_lock(&msa_lock);

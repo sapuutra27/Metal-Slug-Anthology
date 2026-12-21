@@ -22,3 +22,21 @@ Launcher for one PS2 game: RetroArch `v1.22.2` + ARMSX2 core. Owner: TwentySeven
 - Game runs on Android, user pushes from Termux (`~/msa`).
 - Log: `/sdcard/MetalSlugAnthology/logs/MetalSlugAnthology.log`
 - Renderer Vulkan fixes the blue tearing seen with OpenGL; it needs `.slang` shaders.
+
+## Working agreement
+- Do the tasks one at a time (save quota), then wait for the user to test.
+- After every change or bug fix, update this file (task status and changelog) and ship it in the zip.
+
+## Tasks (requested 2026-12-21, in this order)
+1. [fixed, untested] Force close after floating window then reopening. Game must resume.
+2. [ ] Remove the big movement box (`ZONE`, "Area Gerak") from overlay and editor. Set `DEF_V[ZONE]` false and also ignore saved `layout2` values, or remove `ZONE`.
+3. [ ] Option to turn off vibration when touching buttons (RetroArch `vibrate_on_keypress`, `input_overlay_vibrate_on_keypress` / haptic keys; verify names in 1.22.2). Live toggle in the options panel, tab Tombol.
+4. [ ] Press animation on touch buttons. Overlay is one static PNG; likely needs per-button overlay images or a patch in the input overlay code.
+5. [ ] Edit button layout in game, over the running game (no black screen, no separate activity), to avoid the bug of returning to the first menu. Replace `startActivityForResult(MsaControlsActivity)` in `MsaGameActivity` with an in-window editor, then `nativeSet("msa_overlay","1")`.
+6. [ ] No opening logo from the app: with ISO and BIOS set, go straight into the game (remove `showSplash` art; `FAST_BOOT` stays on). Assumption: the game's own intro stays.
+7. [ ] First launch already in landscape (launcher forces portrait in `onCreate` and in the manifest block of `inject_launcher.py`).
+8. [ ] Remove the "Geser gambar" (shift) feature.
+9. [ ] "Potong tepi" must fill the whole screen: stretch the picture top and bottom so the intro screens (SNK Playmore etc.) have no black bars. Auto mode fails: log shows `autofit atas=0.046 bawah=0.861` measured, then `meleset` for both y origins and `menyerah`. Bars are uneven (about 50 px top, 150 px bottom on 2400x1080), so a symmetric percent crop cannot work. Idea: viewport height 1325, top edge at -61 (mind that `custom_viewport_y` counts from the bottom).
+
+## Changelog
+- 2026-12-21: task 1. Cause: after the surface is recreated, RetroArch reused the cached Vulkan context and skipped `context_reset`, so the core kept stale pointers (SIGBUS/SIGSEGV in `armsx2_libretro_android.so`). Fix: `msa_apply` in `scripts/inject_launcher.py` forces `hw_render.cache_context = false`. Not compiled or tested.
