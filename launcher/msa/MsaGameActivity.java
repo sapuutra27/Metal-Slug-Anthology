@@ -27,15 +27,12 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private static final String[] FPS_LABELS = {"Mati", "Kiri atas", "Kanan atas", "Kiri bawah", "Kanan bawah"};
     private static final String[] CROP_VALUES = {"auto", "0", "5", "10", "15", "20", "25"};
     private static final String[] CROP_LABELS = {"Otomatis", "Mati", "5%", "10%", "15%", "20%", "25%"};
-    private static final String[] SHIFT_VALUES = {"-10", "-7", "-5", "-3", "0", "3", "5", "7", "10"};
-    private static final String[] SHIFT_LABELS = {"-10%", "-7%", "-5%", "-3%", "0", "+3%", "+5%", "+7%", "+10%"};
 
     private int upscale;
     private int aspect;
     private int renderer;
     private int fps;
     private int crop;
-    private int shift;
     private int opacity;
     private boolean live;
     private boolean vibrate;
@@ -164,7 +161,6 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         renderer = MsaPrefs.indexOf(MsaPrefs.RENDERER_VALUES, s.getString(MsaPrefs.RENDERER, "Vulkan"), 0);
         fps = MsaVideo.fpsPosition(s);
         crop = MsaPrefs.indexOf(CROP_VALUES, s.getString(MsaPrefs.CROP, "auto"), 0);
-        shift = MsaPrefs.indexOf(SHIFT_VALUES, s.getString(MsaPrefs.SHIFT, "0"), 4);
         vibrate = s.getBoolean(MsaPrefs.VIBRATE, true);
         opacity = Math.max(0, Math.min(4, Math.round(s.getFloat(MsaPrefs.OPACITY, 0.8f) * 5f) - 1));
     }
@@ -174,7 +170,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         try {
             java.util.Map<String, String> m = MsaVideo.frontend(this, MsaPrefs.ASPECT_VALUES[aspect], fps,
                     Float.parseFloat(OPACITY_VALUES[opacity]),
-                    MsaVideo.parse(CROP_VALUES[crop], 0), Integer.parseInt(SHIFT_VALUES[shift]));
+                    MsaVideo.parse(CROP_VALUES[crop], 0));
             m.put("vibrate_on_keypress", String.valueOf(vibrate));
             m.put("armsx2_upscale", MsaPrefs.UPSCALE_VALUES[upscale]);
             m.put("armsx2_aspect_ratio", MsaPrefs.ASPECT_VALUES[aspect]);
@@ -446,13 +442,6 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
                 public void move(int d) {
                     crop = wrap(crop + d, CROP_VALUES.length);
                     keep(MsaPrefs.CROP, CROP_VALUES[crop]);
-                }
-            });
-            row(list, "Geser gambar", SHIFT_LABELS[shift], new Step() {
-                @Override
-                public void move(int d) {
-                    shift = wrap(shift + d, SHIFT_VALUES.length);
-                    keep(MsaPrefs.SHIFT, SHIFT_VALUES[shift]);
                 }
             });
             row(list, "FPS", FPS_LABELS[fps], new Step() {

@@ -16,7 +16,6 @@ final class MsaPrefs {
     static final String LAYOUT = "layout2";
     static final String FPS_POS = "fps_pos";
     static final String CROP = "crop";
-    static final String SHIFT = "shift";
     static final String VIBRATE = "vibrate";
 
     static final String[] UPSCALE_VALUES = {"1x", "2x", "3x", "4x"};

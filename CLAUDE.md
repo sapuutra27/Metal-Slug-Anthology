@@ -43,7 +43,7 @@ Launcher for one PS2 game: RetroArch `v1.22.2` + ARMSX2 core. Owner: TwentySeven
 5. [done, untested] Edit button layout in game, over the running game: `MsaEditor` view (shared with `MsaControlsActivity`) shown as a panel window; the RetroArch overlay is hidden with opacity 0 while editing. The game process saves the layout with `saveFromGame`.
 6. [done, untested] No opening logo from the app: the splash is a plain black view and the 1.2 s delay only applies when an old `:game` process was killed. `FAST_BOOT` stays on. The game's own intro stays; the Android 12+ system icon splash is not removed.
 7. [done, untested] First launch already in landscape. `onCreate` and the manifest block use `sensorLandscape`; the menu is two columns (left: logo and MAIN, right: setup or tabs).
-8. [ ] Remove the "Geser gambar" (shift) feature.
+8. [done, untested] Remove the "Geser gambar" (shift) feature.
 9. [ ] "Potong tepi" must fill the whole screen: stretch the picture top and bottom so the intro screens (SNK Playmore etc.) have no black bars. Auto mode fails: log shows `autofit atas=0.046 bawah=0.861` measured, then `meleset` for both y origins and `menyerah`. Bars are uneven (about 50 px top, 150 px bottom on 2400x1080), so a symmetric percent crop cannot work. Idea: viewport height 1325, top edge at -61 (mind that `custom_viewport_y` counts from the bottom).
 
 ## Changelog
@@ -54,3 +54,4 @@ Launcher for one PS2 game: RetroArch `v1.22.2` + ARMSX2 core. Owner: TwentySeven
 - 2026-12-21: task 5. New `launcher/msa/MsaEditor.java` with Simpan and Batal; no separate activity from the game, so no return to the first menu. Not compiled or tested.
 - 2026-12-21: task 6. Changed `MsaLauncherActivity.showSplash` and `playLater`. Not compiled or tested.
 - 2026-12-21: task 7. Launcher locked to `sensorLandscape` and `buildUi` rearranged into two columns. Not compiled or tested.
+- 2026-12-21: task 8. Removed `SHIFT` from `MsaPrefs`, `MsaVideo.frontend`, `MsaLauncherActivity` and `MsaGameActivity`; an old saved `shift` pref is ignored. Not compiled or tested.
