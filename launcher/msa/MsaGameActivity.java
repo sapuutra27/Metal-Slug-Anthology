@@ -56,6 +56,8 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         }
         super.onCreate(b);
         push();
+        sharp = Math.max(0, Math.min(3, MsaVideo.parse(MsaPrefs.get(this).getString("sharp", "0"), 0)));
+        if (sharp > 0) applySharp();
     }
 
     @Override
@@ -221,7 +223,11 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
             }
         });
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0x99000000);
+        android.graphics.drawable.GradientDrawable skin = box(0xCC0E1014, 0);
+        float round = dp(22);
+        skin.setCornerRadii(new float[]{round, round, 0, 0, 0, 0, round, round});
+        skin.setStroke(dp(1), 0x55FFB300);
+        scroll.setBackground(skin);
         scroll.setClickable(true);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -253,117 +259,195 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         panel = null;
     }
 
-    private void fill(final LinearLayout list) {
-        list.removeAllViews();
-        list.addView(label("ANDROID OPTIONS", 17, 0xFFFFFFFF));
-        list.addView(label("SAVE STATE", 12, 0xFFFFB300));
-        java.io.File shot = newestShot(new java.io.File(android.os.Environment.getExternalStorageDirectory(), "MetalSlugAnthology/states"), null);
-        if (shot != null) {
-            android.widget.ImageView img = new android.widget.ImageView(this);
-            img.setImageBitmap(android.graphics.BitmapFactory.decodeFile(shot.getPath()));
-            list.addView(img, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(90)));
-        }
-        state(list, "Simpan sekarang", "save");
-        state(list, "Muat save", "load");
-        list.addView(label("GRAFIS", 12, 0xFFFFB300));
-        row(list, "Anti aliasing", fxaa ? "Aktif" : "Mati", new Step() {
-            @Override
-            public void move(int d) {
-                fxaa = !fxaa;
-                if (live) nativeSet("armsx2_fxaa", fxaa ? "enabled" : "disabled");
-            }
-        });
-        row(list, "Resolusi", MsaPrefs.UPSCALE_VALUES[upscale], new Step() {
-            @Override
-            public void move(int d) {
-                upscale = wrap(upscale + d, MsaPrefs.UPSCALE_VALUES.length);
-                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.UPSCALE, MsaPrefs.UPSCALE_VALUES[upscale]);
-            }
-        });
-        row(list, "Tampilan", MsaPrefs.ASPECT_VALUES[aspect].startsWith("Auto") ? "Otomatis" : MsaPrefs.ASPECT_VALUES[aspect], new Step() {
-            @Override
-            public void move(int d) {
-                aspect = wrap(aspect + d, MsaPrefs.ASPECT_VALUES.length);
-                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.ASPECT, MsaPrefs.ASPECT_VALUES[aspect]);
-            }
-        });
-        row(list, "Potong tepi", CROP_LABELS[crop], new Step() {
-            @Override
-            public void move(int d) {
-                crop = wrap(crop + d, CROP_VALUES.length);
-                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.CROP, CROP_VALUES[crop]);
-            }
-        });
-        row(list, "Geser gambar", SHIFT_LABELS[shift], new Step() {
-            @Override
-            public void move(int d) {
-                shift = wrap(shift + d, SHIFT_VALUES.length);
-                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.SHIFT, SHIFT_VALUES[shift]);
-            }
-        });
-        row(list, "FPS", FPS_LABELS[fps], new Step() {
-            @Override
-            public void move(int d) {
-                fps = wrap(fps + d, FPS_VALUES.length);
-                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.SHOW_FPS, String.valueOf(fps != 0));
-                if (fps != 0) MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.FPS_POS, FPS_VALUES[fps]);
-            }
-        });
-        row(list, "Renderer", MsaPrefs.RENDERER_VALUES[renderer], new Step() {
-            @Override
-            public void move(int d) {
-                renderer = wrap(renderer + d, MsaPrefs.RENDERER_VALUES.length);
-                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.RENDERER, MsaPrefs.RENDERER_VALUES[renderer]);
-            }
-        });
-        button(list, "Terapkan Renderer (mulai ulang)", "restart");
-        list.addView(label("TOMBOL", 12, 0xFFFFB300));
-        row(list, "Transparansi", OPACITY_LABELS[opacity], new Step() {
-            @Override
-            public void move(int d) {
-                opacity = wrap(opacity + d, OPACITY_VALUES.length);
-                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.OPACITY, OPACITY_VALUES[opacity]);
-            }
-        });
-        button(list, "Atur posisi & ukuran", "controls");
-        list.addView(label("GAME", 12, 0xFFFFB300));
-        button(list, "Keluar game", "exit");
-        TextView credits = label("Credits", 14, 0xFFFFFFFF);
-        credits.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                closePanel();
-                new AlertDialog.Builder(MsaGameActivity.this, android.R.style.Theme_Material_Dialog_Alert)
-                        .setTitle("Credits")
-                        .setMessage("Android port: TwentySeven\nDiscord: https://discord.gg/3guzzRax\nChannel: https://youtube.com/@saputraa_duatuju\n\nRetroArch: tim libretro\nCore PS2: ARMSX2\nGame: SNK Playmore")
-                        .setPositiveButton("Tutup", null)
-                        .show();
-            }
-        });
-        list.addView(credits);
-        TextView close = label("Tutup", 16, 0xFFFFB300);
-        close.setGravity(Gravity.CENTER);
-        close.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                closePanel();
-            }
-        });
-        list.addView(close);
-    }
-
+    private static final String[] TABS = {"Grafis", "Tombol", "Save", "Lainnya"};
+    private static final String[] SHARP = {"Mati", "Rendah", "Sedang", "Tinggi"};
+    private int tab;
+    private int sharp;
     private boolean fxaa;
 
-    private void state(final LinearLayout list, String name, final String action) {
-        TextView t = label(name, 14, 0xFFFFFFFF);
-        t.setOnClickListener(new View.OnClickListener() {
+    private android.graphics.drawable.GradientDrawable box(int color, int radius) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radius));
+        return g;
+    }
+
+    private LinearLayout.LayoutParams gap() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = dp(6);
+        return p;
+    }
+
+    private void applySharp() {
+        if (!live) return;
+        String path = "";
+        if (sharp > 0) {
+            String src = "#if defined(VERTEX)\nattribute vec4 VertexCoord;\nattribute vec4 TexCoord;\nuniform mat4 MVPMatrix;\nvarying vec2 uv;\n"
+                    + "void main() {\n gl_Position = MVPMatrix * VertexCoord;\n uv = TexCoord.xy;\n}\n#elif defined(FRAGMENT)\nprecision mediump float;\n"
+                    + "uniform sampler2D Texture;\nuniform vec2 TextureSize;\nvarying vec2 uv;\n"
+                    + "void main() {\n vec2 d = 1.0 / TextureSize;\n vec3 c = texture2D(Texture, uv).rgb;\n"
+                    + " vec3 n = texture2D(Texture, uv + vec2(d.x, 0.0)).rgb + texture2D(Texture, uv - vec2(d.x, 0.0)).rgb"
+                    + " + texture2D(Texture, uv + vec2(0.0, d.y)).rgb + texture2D(Texture, uv - vec2(0.0, d.y)).rgb;\n"
+                    + " gl_FragColor = vec4(clamp(c + (4.0 * c - n) * " + (sharp * 0.2f) + ", 0.0, 1.0), 1.0);\n}\n#endif\n";
+            java.io.File glsl = new java.io.File(getFilesDir(), "sharp" + sharp + ".glsl");
+            java.io.File preset = new java.io.File(getFilesDir(), "sharp" + sharp + ".glslp");
+            if (!write(glsl, src) || !write(preset, "shaders = \"1\"\nshader0 = \"" + glsl.getName() + "\"\nfilter_linear0 = \"true\"\n")) return;
+            path = preset.getAbsolutePath();
+        }
+        nativeSet("msa_shader", path);
+    }
+
+    private static boolean write(java.io.File f, String s) {
+        try {
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+            try {
+                o.write(s.getBytes("UTF-8"));
+            } finally {
+                o.close();
+            }
+            return true;
+        } catch (java.io.IOException e) {
+            Log.w("MSA", "shader gagal ditulis: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void fill(final LinearLayout list) {
+        list.removeAllViews();
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(label("Android Options", 18, 0xFFFFFFFF), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView x = label("✕", 20, 0xFFFFB300);
+        x.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closePanel();
+            }
+        });
+        head.addView(x);
+        list.addView(head);
+        LinearLayout bar = new LinearLayout(this);
+        for (int i = 0; i < TABS.length; i++) {
+            final int index = i;
+            TextView c = label(TABS[i], 12, i == tab ? 0xFF111111 : 0xFFDDDDDD);
+            c.setGravity(Gravity.CENTER);
+            c.setBackground(box(i == tab ? 0xFFFFB300 : 0x22FFFFFF, 20));
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    tab = index;
+                    fill(list);
+                }
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            p.setMargins(dp(2), 0, dp(2), dp(4));
+            bar.addView(c, p);
+        }
+        list.addView(bar);
+        if (tab == 0) {
+            row(list, "Resolusi", MsaPrefs.UPSCALE_VALUES[upscale], new Step() {
+                @Override
+                public void move(int d) {
+                    upscale = wrap(upscale + d, MsaPrefs.UPSCALE_VALUES.length);
+                    keep(MsaPrefs.UPSCALE, MsaPrefs.UPSCALE_VALUES[upscale]);
+                }
+            });
+            row(list, "Sharpness", SHARP[sharp], new Step() {
+                @Override
+                public void move(int d) {
+                    sharp = wrap(sharp + d, SHARP.length);
+                    keep("sharp", String.valueOf(sharp));
+                    applySharp();
+                }
+            });
+            row(list, "Anti aliasing", fxaa ? "Aktif" : "Mati", new Step() {
+                @Override
+                public void move(int d) {
+                    fxaa = !fxaa;
+                    if (live) nativeSet("armsx2_fxaa", fxaa ? "enabled" : "disabled");
+                }
+            });
+            row(list, "Tampilan", MsaPrefs.ASPECT_VALUES[aspect].startsWith("Auto") ? "Otomatis" : MsaPrefs.ASPECT_VALUES[aspect], new Step() {
+                @Override
+                public void move(int d) {
+                    aspect = wrap(aspect + d, MsaPrefs.ASPECT_VALUES.length);
+                    keep(MsaPrefs.ASPECT, MsaPrefs.ASPECT_VALUES[aspect]);
+                }
+            });
+            row(list, "Potong tepi", CROP_LABELS[crop], new Step() {
+                @Override
+                public void move(int d) {
+                    crop = wrap(crop + d, CROP_VALUES.length);
+                    keep(MsaPrefs.CROP, CROP_VALUES[crop]);
+                }
+            });
+            row(list, "Geser gambar", SHIFT_LABELS[shift], new Step() {
+                @Override
+                public void move(int d) {
+                    shift = wrap(shift + d, SHIFT_VALUES.length);
+                    keep(MsaPrefs.SHIFT, SHIFT_VALUES[shift]);
+                }
+            });
+            row(list, "FPS", FPS_LABELS[fps], new Step() {
+                @Override
+                public void move(int d) {
+                    fps = wrap(fps + d, FPS_VALUES.length);
+                    keep(MsaPrefs.SHOW_FPS, String.valueOf(fps != 0));
+                    if (fps != 0) keep(MsaPrefs.FPS_POS, FPS_VALUES[fps]);
+                }
+            });
+            row(list, "Renderer", MsaPrefs.RENDERER_VALUES[renderer], new Step() {
+                @Override
+                public void move(int d) {
+                    renderer = wrap(renderer + d, MsaPrefs.RENDERER_VALUES.length);
+                    keep(MsaPrefs.RENDERER, MsaPrefs.RENDERER_VALUES[renderer]);
+                }
+            });
+            button(list, "Mulai ulang untuk Renderer", "restart");
+        } else if (tab == 1) {
+            row(list, "Transparansi", OPACITY_LABELS[opacity], new Step() {
+                @Override
+                public void move(int d) {
+                    opacity = wrap(opacity + d, OPACITY_VALUES.length);
+                    keep(MsaPrefs.OPACITY, OPACITY_VALUES[opacity]);
+                }
+            });
+            button(list, "Atur posisi & ukuran", "controls");
+        } else if (tab == 2) {
+            java.io.File shot = newestShot(new java.io.File(android.os.Environment.getExternalStorageDirectory(), "MetalSlugAnthology/states"), null);
+            if (shot != null) {
+                android.widget.ImageView img = new android.widget.ImageView(this);
+                img.setImageBitmap(android.graphics.BitmapFactory.decodeFile(shot.getPath()));
+                list.addView(img, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(130)));
+            }
+            state(list, "Simpan sekarang", "save");
+            state(list, "Muat save", "load");
+        } else {
+            list.addView(label("Android port: TwentySeven\nDiscord: discord.gg/3guzzRax\nYouTube: @saputraa_duatuju\n\nRetroArch: tim libretro\nCore PS2: ARMSX2\nGame: SNK Playmore", 13, 0xFFDDDDDD), gap());
+            button(list, "Keluar game", "exit");
+        }
+    }
+
+    private void keep(String key, String value) {
+        MsaPrefs.saveFromGame(this, key, value);
+    }
+
+    private TextView card(LinearLayout list, String name) {
+        TextView c = label(name, 14, 0xFFFFFFFF);
+        c.setGravity(Gravity.CENTER);
+        c.setBackground(box(0x22FFFFFF, 12));
+        list.addView(c, gap());
+        return c;
+    }
+
+    private void state(LinearLayout list, String name, final String action) {
+        card(list, name).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (live) nativeSet("msa_state", action);
                 closePanel();
             }
         });
-        list.addView(t);
     }
 
     private static java.io.File newestShot(java.io.File dir, java.io.File best) {
@@ -387,11 +471,13 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private void row(final LinearLayout list, String name, String value, final Step step) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(label(name, 14, 0xFFFFFFFF), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        r.setBackground(box(0x18FFFFFF, 12));
+        r.setPadding(dp(4), 0, dp(4), 0);
+        r.addView(label(name, 13, 0xFFDDDDDD), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         String[] texts = {"‹", value, "›"};
         for (int i = 0; i < texts.length; i++) {
             final int d = i == 0 ? -1 : 1;
-            TextView t = label(texts[i], i == 1 ? 14 : 22, i == 1 ? 0xFFFFB300 : 0xFFFFFFFF);
+            TextView t = label(texts[i], i == 1 ? 13 : 22, i == 1 ? 0xFFFFB300 : 0xFFFFFFFF);
             t.setGravity(Gravity.CENTER);
             t.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -401,21 +487,19 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
                     fill(list);
                 }
             });
-            r.addView(t, new LinearLayout.LayoutParams(dp(i == 1 ? 90 : 40), ViewGroup.LayoutParams.WRAP_CONTENT));
+            r.addView(t, new LinearLayout.LayoutParams(dp(i == 1 ? 82 : 36), ViewGroup.LayoutParams.WRAP_CONTENT));
         }
-        list.addView(r);
+        list.addView(r, gap());
     }
 
     private void button(LinearLayout list, String name, final String action) {
-        TextView t = label(name, 14, 0xFFFFFFFF);
-        t.setOnClickListener(new View.OnClickListener() {
+        card(list, name).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 closePanel();
                 confirm(action);
             }
         });
-        list.addView(t);
     }
 
     private void confirm(final String action) {

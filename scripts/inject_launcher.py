@@ -55,7 +55,7 @@ if loop.is_file():
 
 static pthread_mutex_t msa_lock = PTHREAD_MUTEX_INITIALIZER;
 static char msa_keys[48][48];
-static char msa_vals[48][48];
+static char msa_vals[48][256];
 static volatile int msa_count = 0;
 
 JNIEXPORT void JNICALL Java_com_retroarch_msa_MsaGameActivity_nativeSet(
@@ -122,6 +122,12 @@ static void msa_apply_one(const char *k, const char *v)
       settings->floats.video_msg_pos_x = (float)atof(v);
    else if (!strcmp(k, "video_message_pos_y"))
       settings->floats.video_msg_pos_y = (float)atof(v);
+   else if (!strcmp(k, "msa_shader"))
+   {
+      video_driver_state_t *vs = video_state_get_ptr();
+      if (vs->current_video && vs->current_video->set_shader)
+         vs->current_video->set_shader(vs->data, RARCH_SHADER_GLSL, *v ? v : NULL);
+   }
    else if (!strcmp(k, "msa_state"))
       command_event(!strcmp(v, "save") ? CMD_EVENT_SAVE_STATE : CMD_EVENT_LOAD_STATE, NULL);
    else if (!strcmp(k, "input_overlay_opacity"))
