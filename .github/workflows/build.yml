@@ -7,110 +7,102 @@ on:
   workflow_dispatch:
     inputs:
       judul:
-        description: Nama build ini, contoh update9 sharpness dan menu baru
+        description: Nama build ini
         default: ""
-      ra_ref:
-        description: RetroArch branch, tag or commit
-        default: v1.22.2
+
+env:
+  ARMSX2_REPO: https://github.com/ARMSX2/ARMSX2.git
+  ARMSX2_REF: cfc31261f047a79147de508d16b574cca1b7b891
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 2G
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+
+      - name: Fetch ARMSX2
+        run: |
+          git init -q armsx2
+          cd armsx2
+          git remote add origin "$ARMSX2_REPO"
+          git fetch --depth 1 origin "$ARMSX2_REF"
+          git checkout -q FETCH_HEAD
+          git submodule update --init --recursive --depth 1
+          echo "ARMSX2 commit: $(git rev-parse HEAD)" | tee ../BUILD_INFO.txt
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: |
-            11
-            17
+          java-version: "17"
 
-      - name: Fetch RetroArch
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install NDK, CMake, ccache, Rust target
         run: |
-          git clone https://github.com/libretro/RetroArch.git ra
-          cd ra
-          git checkout "${{ github.event.inputs.ra_ref || 'v1.22.2' }}"
-          git submodule update --init --depth 1
-          echo "RetroArch commit: $(git rev-parse HEAD)" | tee ../BUILD_INFO.txt
+          yes | sdkmanager "ndk;29.0.14206865" "cmake;3.31.6" >/dev/null || true
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ccache
+          rustup target add aarch64-linux-android
 
-      - name: Python deps
-        run: pip install pillow
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: msa-ccache-${{ env.ARMSX2_REF }}-${{ github.run_id }}
+          restore-keys: |
+            msa-ccache-${{ env.ARMSX2_REF }}-
 
-      - name: Check ARMSX2 core
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: msa-debug-keystore-v1
+
+      - name: Create signing key if missing
         run: |
-          test -f core/armsx2_libretro_android.so
-          echo "ARMSX2 sha256: $(sha256sum core/armsx2_libretro_android.so | cut -d' ' -f1)" | tee -a BUILD_INFO.txt
+          mkdir -p "$HOME/.android"
+          test -f "$HOME/.android/debug.keystore" || keytool -genkeypair -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - uses: gradle/actions/setup-gradle@v4
 
       - name: Apply changes
-        run: ./scripts/apply.sh ra
+        run: bash scripts/apply_armsx2.sh armsx2
 
-      - name: Android SDK licenses and local.properties
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          printf "sdk.dir=%s\n" "$ANDROID_HOME" > ra/pkg/android/phoenix/local.properties
-
-      - name: Install the NDK version RetroArch asks for
-        run: |
-          NDKV="$(grep -rhoE "ndkVersion[[:space:]]*=?[[:space:]]*['\"][0-9]+\.[0-9]+\.[0-9]+['\"]" ra/pkg/android/phoenix --include=*.gradle | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1)"
-          echo "ndkVersion: ${NDKV:-not found}"
-          if [ -n "$NDKV" ]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDKV"
-          fi
+      - name: Fetch shaderc deps
+        working-directory: armsx2/platforms/android
+        run: python3 app/src/main/cpp/3rdparty/shaderc/utils/git-sync-deps
 
       - name: Build
-        working-directory: ra/pkg/android/phoenix
+        working-directory: armsx2/platforms/android
         run: |
-          if grep -qE "gradle-[1-6]\.|gradle-7\.[0-2]" gradle/wrapper/gradle-wrapper.properties; then
-            export JAVA_HOME="$JAVA_HOME_11_X64"
-            export PATH="$JAVA_HOME/bin:$PATH"
-          fi
-          java -version
+          VERSION="$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/VERSION")"
           chmod +x gradlew
-          mkdir -p "$HOME/.gradle/init.d"
-          cat > "$HOME/.gradle/init.d/mirror.gradle" << 'GRADLE'
-          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
-          allprojects {
-              buildscript { repositories { google(); maven { url mirror } } }
-              repositories { google(); maven { url mirror } }
-          }
-          GRADLE
           set -o pipefail
-          for i in 1 2 3; do
-            if ./gradlew assembleAarch64Debug --no-daemon --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log"; then
-              exit 0
-            fi
-            grep -qE "status code (429|50[0-9])|Read timed out" "$GITHUB_WORKSPACE/build.log" || break
-            echo "Server sibuk, coba lagi ($i/3)"
-            sleep $((i * 60))
-          done
-          echo "=========== RINGKASAN ERROR ==========="
-          grep -n -A14 -E "What went wrong|FAILURE:|error:" "$GITHUB_WORKSPACE/build.log" | head -80
-          exit 1
+          ./gradlew :app:assembleGithubRelease --stacktrace --console=plain \
+            -Parmsx2.applicationId=com.twsvn.msanthology \
+            "-Parmsx2.appLabel=Metal Slug Anthology" \
+            "-Parmsx2.versionName=$VERSION" \
+            "-Parmsx2.versionCode=$((1000 + GITHUB_RUN_NUMBER))" \
+            2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
-      - name: Collect APKs
+      - name: Collect APK
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
           mkdir -p out
-          find ra/pkg/android/phoenix -name "*.apk" -path "*outputs*" | while read -r f; do
-            cp -v "$f" "out/Metal Slug Anthology ${VERSION}.apk"
-          done
+          APK="$(find armsx2/platforms/android/app/build/outputs/apk -name '*.apk' | head -1)"
+          test -n "$APK"
+          cp "$APK" "out/Metal Slug Anthology ${VERSION}.apk"
           ls -lh out
-          ls out/*.apk
-
-      - name: Check 16 KB alignment of native libs
-        continue-on-error: true
-        run: |
-          RE="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          for apk in out/*.apk; do
-            [ -f "$apk" ] || continue
-            d=$(mktemp -d); unzip -q "$apk" 'lib/arm64-v8a/*' -d "$d" || true
-            for so in "$d"/lib/arm64-v8a/*.so; do
-              [ -f "$so" ] || continue
-              echo "$(basename "$so"): $("$RE" -lW "$so" | awk '/LOAD/ {print $NF}' | sort -u | tr '\n' ' ')"
-            done
-          done
 
       - uses: actions/upload-artifact@v4
         with:
