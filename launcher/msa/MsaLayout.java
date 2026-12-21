@@ -77,7 +77,7 @@ final class MsaLayout {
         }
         SharedPreferences.Editor e = MsaPrefs.get(c).edit();
         e.putString(MsaPrefs.LAYOUT, sb.toString());
-        e.apply();
+        e.commit();
     }
 
     static float clamp(float a, float lo, float hi) {

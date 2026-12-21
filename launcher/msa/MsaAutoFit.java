@@ -118,10 +118,11 @@ final class MsaAutoFit {
             seenBottom = barBottom;
             return;
         }
-        float bar = Math.min(barTop, barBottom);
-        if (bar < STEP) return;
-        float c = Math.min(MAX_BAR, top + bar * (1f - 2f * top));
-        apply(c, 1f - c);
+        float height = 1f / (bottom - top);
+        float origin = -top * height;
+        float newTop = barTop < STEP ? top : Math.max(0f, Math.min(MAX_BAR, (barTop - origin) / height));
+        float newBottom = barBottom < STEP ? bottom : Math.max(1f - MAX_BAR, Math.min(1f, (1f - barBottom - origin) / height));
+        apply(newTop, newBottom);
     }
 
     private void apply(float newTop, float newBottom) {
@@ -131,9 +132,9 @@ final class MsaAutoFit {
         seenBottom = -1f;
         float height = 1f / (bottom - top);
         float origin = -top * height;
-        if (flipped) origin = 1f - height - origin;
+        float fromBottom = 1f - height - origin;
         MsaGameActivity.nativeSet("custom_viewport_height", String.valueOf(Math.round(height * screenHeight)));
-        MsaGameActivity.nativeSet("custom_viewport_y", String.valueOf(Math.round(origin * screenHeight)));
+        MsaGameActivity.nativeSet("custom_viewport_y", String.valueOf(Math.round(fromBottom * screenHeight)));
         MsaGameActivity.nativeSet("video_force_aspect", "true");
         MsaGameActivity.nativeSet("video_aspect_ratio_auto", "false");
         MsaGameActivity.nativeSet("aspect_ratio_index", "23");

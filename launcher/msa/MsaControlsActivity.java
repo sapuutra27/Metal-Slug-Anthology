@@ -40,7 +40,7 @@ public class MsaControlsActivity extends Activity {
         root.addView(editor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setOrientation(LinearLayout.VERTICAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(0xCC000000);
         bar.setPadding(16, 8, 16, 8);
@@ -63,7 +63,7 @@ public class MsaControlsActivity extends Activity {
             @Override
             public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 if (fromUser) {
-                    layout.s[sel] = (p + 4) / 100f;
+                    resize((p + 4) / 100f);
                     editor.invalidate();
                 }
             }
@@ -76,7 +76,10 @@ public class MsaControlsActivity extends Activity {
             public void onStopTrackingTouch(SeekBar s) {
             }
         });
-        bar.addView(sizeBar, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bar.addView(sizeBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout buttons = new LinearLayout(this);
+        bar.addView(buttons);
 
         visBtn = new Button(this);
         visBtn.setOnClickListener(new View.OnClickListener() {
@@ -86,7 +89,7 @@ public class MsaControlsActivity extends Activity {
                 sync();
             }
         });
-        bar.addView(visBtn);
+        buttons.addView(visBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         Button reset = new Button(this);
         reset.setText("Reset");
@@ -97,7 +100,7 @@ public class MsaControlsActivity extends Activity {
                 sync();
             }
         });
-        bar.addView(reset);
+        buttons.addView(reset, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         Button save = new Button(this);
         save.setText("Simpan");
@@ -109,9 +112,9 @@ public class MsaControlsActivity extends Activity {
                 finish();
             }
         });
-        bar.addView(save);
+        buttons.addView(save, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(360 * getResources().getDisplayMetrics().density), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         final float[] grab = new float[2];
         bar.setOnTouchListener(new View.OnTouchListener() {
             @Override
@@ -135,13 +138,32 @@ public class MsaControlsActivity extends Activity {
                 group.setText(grouped ? "XO: Gabung" : "XO: Pisah");
             }
         });
-        bar.addView(group);
+        buttons.addView(group, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(bar, lp);
         setContentView(root);
         sync();
     }
 
     private boolean grouped = true;
+
+    private void resize(float size) {
+        if (!grouped || sel < MsaLayout.CROSS || sel > MsaLayout.TRIANGLE) {
+            layout.s[sel] = size;
+            return;
+        }
+        float ratio = size / layout.s[sel];
+        float cx = 0f;
+        float cy = 0f;
+        for (int i = MsaLayout.CROSS; i <= MsaLayout.TRIANGLE; i++) {
+            cx += layout.x[i] / 4f;
+            cy += layout.y[i] / 4f;
+        }
+        for (int i = MsaLayout.CROSS; i <= MsaLayout.TRIANGLE; i++) {
+            layout.s[i] = MsaLayout.clamp(layout.s[i] * ratio, 0.04f, 0.6f);
+            layout.x[i] = MsaLayout.clamp(cx + (layout.x[i] - cx) * ratio, 0.02f, 0.98f);
+            layout.y[i] = MsaLayout.clamp(cy + (layout.y[i] - cy) * ratio, 0.02f, 0.98f);
+        }
+    }
 
     private void sync() {
         label.setText("Dipilih: " + MsaLayout.NAMES[sel]);

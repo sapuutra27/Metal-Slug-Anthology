@@ -126,8 +126,13 @@ static void msa_apply_one(const char *k, const char *v)
    {
       video_driver_state_t *vs = video_state_get_ptr();
       if (vs->current_video && vs->current_video->set_shader)
-         vs->current_video->set_shader(vs->data, RARCH_SHADER_GLSL, *v ? v : NULL);
+         vs->current_video->set_shader(vs->data,
+               strstr(v, ".slangp") || (!*v && vs->current_video->ident && !strcmp(vs->current_video->ident, "vulkan"))
+                  ? RARCH_SHADER_SLANG : RARCH_SHADER_GLSL,
+               *v ? v : NULL);
    }
+   else if (!strcmp(k, "msa_overlay"))
+      command_event(CMD_EVENT_OVERLAY_INIT, NULL);
    else if (!strcmp(k, "msa_state"))
       command_event(!strcmp(v, "save") ? CMD_EVENT_SAVE_STATE : CMD_EVENT_LOAD_STATE, NULL);
    else if (!strcmp(k, "input_overlay_opacity"))

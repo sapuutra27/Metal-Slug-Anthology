@@ -84,7 +84,7 @@ final class MsaPrefs {
     }
 
     static SharedPreferences get(Context c) {
-        return c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        return c.getSharedPreferences(FILE, Context.MODE_MULTI_PROCESS);
     }
 
     static int indexOf(String[] values, String v, int fallback) {

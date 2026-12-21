@@ -69,6 +69,10 @@ public class MsaLauncherActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())) {
+            finish();
+            return;
+        }
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         prefs = MsaPrefs.get(this);
         buildUi();
@@ -87,7 +91,8 @@ public class MsaLauncherActivity extends Activity {
         String action = intent.getStringExtra(EXTRA_ACTION);
         if (action == null) return;
         MsaPrefs.mergeFromGame(this);
-        if (action.equals("restart")) playLater();
+        if (action.equals("exit")) finishAffinity();
+        else if (action.equals("restart")) playLater();
         else if (action.equals("controls")) startActivityForResult(new Intent(this, MsaControlsActivity.class), REQ_CONTROLS);
     }
 
@@ -98,6 +103,13 @@ public class MsaLauncherActivity extends Activity {
     }
 
     private void playLater() {
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        java.util.List<android.app.ActivityManager.RunningAppProcessInfo> list = am.getRunningAppProcesses();
+        if (list != null) {
+            for (android.app.ActivityManager.RunningAppProcessInfo p : list) {
+                if (p.processName.endsWith(":game")) android.os.Process.killProcess(p.pid);
+            }
+        }
         mainBtn.postDelayed(new Runnable() {
             @Override
             public void run() {

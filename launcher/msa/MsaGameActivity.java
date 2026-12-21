@@ -57,6 +57,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         super.onCreate(b);
         push();
         sharp = Math.max(0, Math.min(3, MsaVideo.parse(MsaPrefs.get(this).getString("sharp", "0"), 0)));
+        startRenderer = renderer;
         if (sharp > 0) applySharp();
     }
 
@@ -196,6 +197,16 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         super.surfaceDestroyed(holder);
     }
 
+    @Override
+    public void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != 77 || !live) return;
+        int[] wh = MsaVideo.screen(this);
+        java.io.File dir = new java.io.File(android.os.Environment.getExternalStorageDirectory(), "MetalSlugAnthology/data/overlay");
+        if (MsaLayout.load(this).writeOverlay(dir, wh[0], wh[1])) nativeSet("msa_overlay", "1");
+        removeMenuKey();
+    }
+
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
@@ -263,6 +274,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private static final String[] SHARP = {"Mati", "Rendah", "Sedang", "Tinggi"};
     private int tab;
     private int sharp;
+    private int startRenderer;
     private boolean fxaa;
 
     private android.graphics.drawable.GradientDrawable box(int color, int radius) {
@@ -281,7 +293,21 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private void applySharp() {
         if (!live) return;
         String path = "";
-        if (sharp > 0) {
+        if (sharp > 0 && startRenderer == 0) {
+            String slang = "#version 450\nlayout(std140, set = 0, binding = 0) uniform UBO { mat4 MVP; } global;\n"
+                    + "layout(push_constant) uniform Push { vec4 SourceSize; } params;\n"
+                    + "#pragma stage vertex\nlayout(location = 0) in vec4 Position;\nlayout(location = 1) in vec2 TexCoord;\nlayout(location = 0) out vec2 uv;\n"
+                    + "void main() {\n gl_Position = global.MVP * Position;\n uv = TexCoord;\n}\n"
+                    + "#pragma stage fragment\nlayout(location = 0) in vec2 uv;\nlayout(location = 0) out vec4 color;\nlayout(set = 0, binding = 2) uniform sampler2D Source;\n"
+                    + "void main() {\n vec2 d = params.SourceSize.zw;\n vec3 c = texture(Source, uv).rgb;\n"
+                    + " vec3 n = texture(Source, uv + vec2(d.x, 0.0)).rgb + texture(Source, uv - vec2(d.x, 0.0)).rgb"
+                    + " + texture(Source, uv + vec2(0.0, d.y)).rgb + texture(Source, uv - vec2(0.0, d.y)).rgb;\n"
+                    + " color = vec4(clamp(c + (4.0 * c - n) * " + (sharp * 0.2f) + ", 0.0, 1.0), 1.0);\n}\n";
+            java.io.File file = new java.io.File(getFilesDir(), "sharp" + sharp + ".slang");
+            java.io.File preset = new java.io.File(getFilesDir(), "sharp" + sharp + ".slangp");
+            if (!write(file, slang) || !write(preset, "shaders = \"1\"\nshader0 = \"" + file.getName() + "\"\nfilter_linear0 = \"true\"\n")) return;
+            path = preset.getAbsolutePath();
+        } else if (sharp > 0) {
             String src = "#if defined(VERTEX)\nattribute vec4 VertexCoord;\nattribute vec4 TexCoord;\nuniform mat4 MVPMatrix;\nvarying vec2 uv;\n"
                     + "void main() {\n gl_Position = MVPMatrix * VertexCoord;\n uv = TexCoord.xy;\n}\n#elif defined(FRAGMENT)\nprecision mediump float;\n"
                     + "uniform sampler2D Texture;\nuniform vec2 TextureSize;\nvarying vec2 uv;\n"
@@ -424,6 +450,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
             state(list, "Muat save", "load");
         } else {
             list.addView(label("Android port: TwentySeven\nDiscord: discord.gg/3guzzRax\nYouTube: @saputraa_duatuju\n\nRetroArch: tim libretro\nCore PS2: ARMSX2\nGame: SNK Playmore", 13, 0xFFDDDDDD), gap());
+            button(list, "Menu utama", "home");
             button(list, "Keluar game", "exit");
         }
     }
@@ -497,7 +524,11 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
             @Override
             public void onClick(View v) {
                 closePanel();
-                confirm(action);
+                if (action.equals("controls")) {
+                    startActivityForResult(new Intent(MsaGameActivity.this, MsaControlsActivity.class), 77);
+                } else {
+                    confirm(action);
+                }
             }
         });
     }
