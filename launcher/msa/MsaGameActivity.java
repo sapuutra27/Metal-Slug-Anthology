@@ -55,6 +55,8 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
 
     @Override
     public void onCreate(Bundle b) {
+        MsaCrash.install(this);
+        MsaCrash.note("game onCreate");
         startLog();
         loadSettings();
         startRenderer = renderer;
@@ -68,6 +70,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     @Override
     public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
+        MsaCrash.note("game fokus=" + focus);
         if (focus) {
             applyCutout();
             addMenuKey();
@@ -76,6 +79,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
 
     @Override
     public void onDestroy() {
+        MsaCrash.note("game onDestroy, proses akan dimatikan sendiri");
         if (autoFit != null) autoFit.stop();
         getWindow().getDecorView().removeCallbacks(reapply);
         closePanel();

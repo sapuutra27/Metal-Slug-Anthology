@@ -78,6 +78,8 @@ public class MsaLauncherActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        MsaCrash.install(this);
+        MsaCrash.note("launcher onCreate");
         if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())) {
             finish();
             return;

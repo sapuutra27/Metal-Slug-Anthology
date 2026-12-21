@@ -9,6 +9,7 @@ Launcher for Metal Slug Anthology (PS2): RetroArch `v1.22.2` with the ARMSX2 cor
   - `MsaLayout` draws the touch overlay PNG and cfg; `MsaControlsActivity` edits it
   - `MsaAutoFit` crops black bars (`custom_viewport_y` counts from the BOTTOM)
   - `MsaVideo`, `MsaPrefs`, `MsaFileBrowser`
+  - `MsaCrash` writes `/sdcard/MetalSlugAnthology/msacrash.log` (Java crashes, plus native crash / ANR / killed-by-system from `ApplicationExitInfo` on Android 11+, and lifecycle notes of the game activity)
 - `scripts/apply.sh`, `scripts/inject_launcher.py` patch RetroArch (manifest, C code in `runloop.c`)
 - `.github/workflows/build.yml` builds on every push to `main`; APK name follows `VERSION`
 
@@ -28,7 +29,7 @@ Launcher for Metal Slug Anthology (PS2): RetroArch `v1.22.2` with the ARMSX2 cor
 
 ## Facts
 - Game runs on Android, user pushes from Termux (`~/msa`).
-- Log: `/sdcard/MetalSlugAnthology/logs/MetalSlugAnthology.log`
+- Log: `/sdcard/MetalSlugAnthology/logs/MetalSlugAnthology.log`; crash log: `/sdcard/MetalSlugAnthology/msacrash.log` (falls back to the app's external files dir if /sdcard is not writable; rotates to `.old` at 512 KB)
 - Renderer Vulkan fixes the blue tearing seen with OpenGL; it needs `.slang` shaders.
 
 ## Working agreement
@@ -46,7 +47,23 @@ Launcher for Metal Slug Anthology (PS2): RetroArch `v1.22.2` with the ARMSX2 cor
 8. [done, untested] Remove the "Geser gambar" (shift) feature.
 9. [done, untested] "Potong tepi" must fill the whole screen: stretch the picture top and bottom so the intro screens (SNK Playmore etc.) have no black bars. Auto mode fails: log shows `autofit atas=0.046 bawah=0.861` measured, then `meleset` for both y origins and `menyerah`. Bars are uneven (about 50 px top, 150 px bottom on 2400x1080), so a symmetric percent crop cannot work. Idea: viewport height 1325, top edge at -61 (mind that `custom_viewport_y` counts from the bottom).
 
+## Plan B: switch the base from RetroArch to the ARMSX2 Android app (requested 2026-12-21, batch 2)
+Goal: the app manages and launches Metal Slug Anthology, it is not an emulator front end; must run smoothly on other phones too. Do one stage at a time and wait for the user to test.
+
+Findings (ARMSX2 source, `platforms/android`):
+- The native engine is built from source by Gradle/NDK (`app/src/main/cpp`, JNI class `kr.co.iefriends.pcsx2.NativeApp`); there is no prebuilt core in the repo, so CI must clone ARMSX2 at a pinned commit and patch it (same idea as `apply.sh` does for RetroArch). Expect a long first build; keep `timeout-minutes` high and cache ccache/Gradle.
+- Already in ARMSX2: pause overlay in `MainActivityRuntime.onPause` (this is the pause menu in the user's second screenshot, so leaving to the floating window and coming back lands on Pause with Resume), touch controls with saved profiles (`TouchControls.kt`, `TouchControlsOverlay.kt`), pressed sprites plus scale on press, analog sticks, renderer and upscale tabs (`RendererTab.kt`).
+- So the three overlay bugs (analog not visible, layout not saved, press animation not resetting) belong to the RetroArch overlay patch in `inject_launcher.py` and are expected to disappear with the swap; do not spend effort patching them in the old code. "Potong tepi" (`MsaAutoFit`) goes away with it.
+- Suspect for the old force close: `MsaGameActivity.onDestroy` calls `Process.killProcess`, so any activity destroy (for example a resize into a floating window) kills the `:game` process. `msacrash.log` breadcrumbs will confirm.
+
+Stages:
+1. [done, untested] `MsaCrash` and `msacrash.log` (works on the old base and is portable to the new one).
+2. [todo] `scripts/apply_armsx2.sh` + new `build.yml`: clone ARMSX2 at a pinned commit, set applicationId `com.twsvn.msanthology`, name, icon, version from `VERSION`; boot straight into the saved ISO with the pause-on-return behaviour; ISO/BIOS setup screen reduced to the minimum; hook `MsaCrash` into the new Application.
+3. [todo] Trim settings to the essentials: renderer (Vulkan/OpenGL/Software), upscale, aspect ratio, FPS counter, fast boot, touch controls editor, vibration toggle. Drop remote play, achievements, USB/EyeToy, arcade, Discord, patches UI.
+4. [todo] Delete the RetroArch parts: `launcher/msa/*` (except `MsaCrash`), `scripts/inject_launcher.py`, `scripts/apply.sh`, `overlay/`, `tools/make_overlay.py`, `core/armsx2_libretro_android.so`.
+
 ## Changelog
+- 2026-12-21: plan B stage 1. New `launcher/msa/MsaCrash.java` and hooks in `MsaGameActivity` (`onCreate`, focus change, `onDestroy`) and `MsaLauncherActivity.onCreate`. Native crashes show as printable strings pulled from the system trace (library and function names), not a full tombstone. `javac` was not available here: only brace and paren balance was checked. Not compiled or tested.
 - 2026-12-21: removed FinalBurn Neo and the first-start engine choice (0.4.2). Back to PS2 only: setup steps are storage, ISO, BIOS folder; Sistem tab has no Mesin row; CI no longer downloads the FBNeo core and fails if the ARMSX2 core is missing. Prefs `engine` and `rom` are no longer read (old values ignored). Not compiled or tested.
 - 2026-12-21: task 1. Cause: after the surface is recreated, RetroArch reused the cached Vulkan context and skipped `context_reset`, so the core kept stale pointers (SIGBUS/SIGSEGV in `armsx2_libretro_android.so`). Fix: `msa_apply` in `scripts/inject_launcher.py` forces `hw_render.cache_context = false`. Not compiled or tested.
 - 2026-12-21: task 2. Removed `ZONE` from `MsaLayout` and `MsaControlsActivity` (`COUNT` is now 16; an old saved `layout2` entry 16 is ignored on load). Not compiled or tested.
