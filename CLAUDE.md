@@ -29,7 +29,7 @@ Launcher for one PS2 game: RetroArch `v1.22.2` + ARMSX2 core. Owner: TwentySeven
 
 ## Tasks (requested 2026-12-21, in this order)
 1. [fixed, untested] Force close after floating window then reopening. Game must resume.
-2. [ ] Remove the big movement box (`ZONE`, "Area Gerak") from overlay and editor. Set `DEF_V[ZONE]` false and also ignore saved `layout2` values, or remove `ZONE`.
+2. [done, untested] Remove the big movement box (`ZONE`, "Area Gerak") from overlay and editor. Set `DEF_V[ZONE]` false and also ignore saved `layout2` values, or remove `ZONE`.
 3. [ ] Option to turn off vibration when touching buttons (RetroArch `vibrate_on_keypress`, `input_overlay_vibrate_on_keypress` / haptic keys; verify names in 1.22.2). Live toggle in the options panel, tab Tombol.
 4. [ ] Press animation on touch buttons. Overlay is one static PNG; likely needs per-button overlay images or a patch in the input overlay code.
 5. [ ] Edit button layout in game, over the running game (no black screen, no separate activity), to avoid the bug of returning to the first menu. Replace `startActivityForResult(MsaControlsActivity)` in `MsaGameActivity` with an in-window editor, then `nativeSet("msa_overlay","1")`.
@@ -40,3 +40,4 @@ Launcher for one PS2 game: RetroArch `v1.22.2` + ARMSX2 core. Owner: TwentySeven
 
 ## Changelog
 - 2026-12-21: task 1. Cause: after the surface is recreated, RetroArch reused the cached Vulkan context and skipped `context_reset`, so the core kept stale pointers (SIGBUS/SIGSEGV in `armsx2_libretro_android.so`). Fix: `msa_apply` in `scripts/inject_launcher.py` forces `hw_render.cache_context = false`. Not compiled or tested.
+- 2026-12-21: task 2. Removed `ZONE` from `MsaLayout` and `MsaControlsActivity` (`COUNT` is now 16; an old saved `layout2` entry 16 is ignored on load). Not compiled or tested.

@@ -16,19 +16,19 @@ import java.util.Locale;
 
 final class MsaLayout {
     static final int DPAD = 0, STICK_L = 1, STICK_R = 2, CROSS = 3, CIRCLE = 4, SQUARE = 5, TRIANGLE = 6,
-            L1 = 7, L2 = 8, R1 = 9, R2 = 10, START = 11, SELECT = 12, SAVE = 13, LOAD = 14, MENU = 15, ZONE = 16, COUNT = 17;
+            L1 = 7, L2 = 8, R1 = 9, R2 = 10, START = 11, SELECT = 12, SAVE = 13, LOAD = 14, MENU = 15, COUNT = 16;
 
     static final String[] NAMES = {"D-Pad", "Analog L", "Analog R", "X", "O", "Kotak", "Segitiga",
-            "L1", "L2", "R1", "R2", "Start", "Select", "Save", "Load", "Options", "Area Gerak"};
+            "L1", "L2", "R1", "R2", "Start", "Select", "Save", "Load", "Options"};
 
     static final float[] DEF_X = {0.17f, 0.30f, 0.70f, 0.86f, 0.93f, 0.79f, 0.86f,
-            0.08f, 0.08f, 0.92f, 0.92f, 0.58f, 0.42f, 0.35f, 0.65f, 0.50f, 0.17f};
+            0.08f, 0.08f, 0.92f, 0.92f, 0.58f, 0.42f, 0.35f, 0.65f, 0.50f};
     static final float[] DEF_Y = {0.68f, 0.80f, 0.80f, 0.84f, 0.69f, 0.69f, 0.54f,
-            0.30f, 0.14f, 0.30f, 0.14f, 0.93f, 0.93f, 0.93f, 0.93f, 0.93f, 0.68f};
+            0.30f, 0.14f, 0.30f, 0.14f, 0.93f, 0.93f, 0.93f, 0.93f, 0.93f};
     static final float[] DEF_S = {0.34f, 0.24f, 0.24f, 0.15f, 0.15f, 0.15f, 0.15f,
-            0.11f, 0.11f, 0.11f, 0.11f, 0.09f, 0.09f, 0.09f, 0.09f, 0.09f, 0.58f};
+            0.11f, 0.11f, 0.11f, 0.11f, 0.09f, 0.09f, 0.09f, 0.09f, 0.09f};
     static final boolean[] DEF_V = {true, false, false, true, true, true, true,
-            true, true, true, true, true, true, false, false, true, true};
+            true, true, true, true, true, true, false, false, true};
 
     final float[] x = new float[COUNT];
     final float[] y = new float[COUNT];
@@ -108,12 +108,6 @@ final class MsaLayout {
         Paint base = solid(selected ? 0xFFFFB300 : 0xFF000000, selected ? 140 : 90, fade);
         Paint ring = stroke(0xFFFFFFFF, 110, Math.max(2f, size * (i == DPAD ? 0.008f : 0.022f)), fade);
         switch (i) {
-            case ZONE: {
-                RectF z = new RectF(cx - size * 0.6f, cy - h, cx + size * 0.6f, cy + h);
-                cv.drawRoundRect(z, size * 0.08f, size * 0.08f, solid(selected ? 0xFFFFB300 : 0xFF000000, selected ? 90 : 35, fade));
-                cv.drawRoundRect(z, size * 0.08f, size * 0.08f, stroke(0xFFFFFFFF, 45, 2f, fade));
-                break;
-            }
             case DPAD: {
                 float arm = size * 0.32f;
                 float gap = size * 0.035f;
@@ -245,13 +239,12 @@ final class MsaLayout {
             Paint text = newText();
             StringBuilder d = new StringBuilder();
             int n = 0;
-            if (v[ZONE]) draw(cv, ZONE, x[ZONE] * W, y[ZONE] * H, s[ZONE] * H, fill, line, text);
             for (int i = 0; i < COUNT; i++) {
                 if (!v[i] && i != MENU) continue;
                 float size = s[i] * H;
                 float cx = x[i] * W;
                 float cy = y[i] * H;
-                if (i != ZONE) draw(cv, i, cx, cy, size, fill, line, i == STICK_L || i == STICK_R ? null : text);
+                draw(cv, i, cx, cy, size, fill, line, i == STICK_L || i == STICK_R ? null : text);
                 float nx = x[i];
                 float ny = y[i];
                 float hw = (size / 2f) / W;
@@ -289,10 +282,6 @@ final class MsaLayout {
                         d.append(desc(n++, "x", nx, ny, "radial", hw, hh));
                         break;
                     case MENU:
-                        break;
-                    case ZONE:
-                        d.append(extra(n, "range_mod", "20.0"));
-                        d.append(desc(n++, "dpad_area", nx, ny, "rect", size * 0.6f / W, hh));
                         break;
                     default: {
                         float bw = size * (i >= START ? 1.5f : 1.3f) / 2f / W;
