@@ -1,6 +1,6 @@
 # Metal Slug Anthology (Android)
 
-Launcher for Metal Slug: RetroArch `v1.22.2` with two selectable engines, chosen on first start (pref `engine`, changeable in Sistem tab): FinalBurn Neo (`fbneo`, Neo Geo ROM zips, core downloaded in CI) and ARMSX2 (`ps2`, ISO + PS2 BIOS, `core/armsx2_libretro_android.so` committed in the repo). The PS2 engine stays until FBNeo is tested fully, then it is removed. Owner: TwentySeven. Talk in Indonesian.
+Launcher for Metal Slug Anthology (PS2): RetroArch `v1.22.2` with the ARMSX2 core (`core/armsx2_libretro_android.so`, committed in the repo, ISO + PS2 BIOS). Single engine, no engine choice. Owner: TwentySeven. Talk in Indonesian.
 
 ## Layout
 - `launcher/msa/` Java sources, injected into RetroArch at build time
@@ -47,6 +47,7 @@ Launcher for Metal Slug: RetroArch `v1.22.2` with two selectable engines, chosen
 9. [done, untested] "Potong tepi" must fill the whole screen: stretch the picture top and bottom so the intro screens (SNK Playmore etc.) have no black bars. Auto mode fails: log shows `autofit atas=0.046 bawah=0.861` measured, then `meleset` for both y origins and `menyerah`. Bars are uneven (about 50 px top, 150 px bottom on 2400x1080), so a symmetric percent crop cannot work. Idea: viewport height 1325, top edge at -61 (mind that `custom_viewport_y` counts from the bottom).
 
 ## Changelog
+- 2026-12-21: removed FinalBurn Neo and the first-start engine choice (0.4.2). Back to PS2 only: setup steps are storage, ISO, BIOS folder; Sistem tab has no Mesin row; CI no longer downloads the FBNeo core and fails if the ARMSX2 core is missing. Prefs `engine` and `rom` are no longer read (old values ignored). Not compiled or tested.
 - 2026-12-21: task 1. Cause: after the surface is recreated, RetroArch reused the cached Vulkan context and skipped `context_reset`, so the core kept stale pointers (SIGBUS/SIGSEGV in `armsx2_libretro_android.so`). Fix: `msa_apply` in `scripts/inject_launcher.py` forces `hw_render.cache_context = false`. Not compiled or tested.
 - 2026-12-21: task 2. Removed `ZONE` from `MsaLayout` and `MsaControlsActivity` (`COUNT` is now 16; an old saved `layout2` entry 16 is ignored on load). Not compiled or tested.
 - 2026-12-21: task 3. Pref `vibrate` (default on) writes `vibrate_on_keypress`; toggle in launcher tab Kontrol and in-game tab Tombol, applied live through `msa_apply_one`. Log confirms the vibration is RetroArch haptic feedback. Not compiled or tested; if the build fails in `runloop.c`, check the field name `settings->bools.vibrate_on_keypress`.
@@ -58,11 +59,3 @@ Launcher for Metal Slug: RetroArch `v1.22.2` with two selectable engines, chosen
 - 2026-12-21: task 9. Likely cause: negative custom viewport fails on Vulkan. Crop now remaps texture Y in the generated shader (`applyShader`, shared with sharpness); viewport stays full screen. `MsaAutoFit` reports offset and span. The shader is reapplied after the surface is recreated. GLSL y direction is unverified (auto mode flips it if wrong). Not compiled or tested.
 - 2026-12-21: dual engine (0.4.1). Both cores are bundled in the APK; first start asks which engine to use. Setup steps: engine, storage, then ROM (fbneo) or ISO and BIOS folder (ps2). Prefs: `engine`, `rom` (old `.zip` in `iso` is still read as ROM). PS2-only rows (Resolusi, Lewati logo PS2, Anti aliasing) and `armsx2_*` live options only show for `ps2`; `video_driver` is only written for `fbneo`. CI keeps `armsx2_libretro_android.so` and only replaces the FBNeo core. Not compiled or tested.
 - 2026-12-21: FBNeo step 1. Core switched to FinalBurn Neo, setup now asks for a Neo Geo ROM zip with `neogeo.zip` beside it, `video_driver` follows the Renderer setting, PS2-only options removed, version 0.4.0. Not compiled or tested.
-
-## FBNeo plan (one step at a time)
-1. [done, untested] Build with FinalBurn Neo and run Metal Slug 1.
-1b. [done, untested] Keep both engines, choose on first start.
-2. ROM folder selection.
-3. Game menu: Metal Slug 1, 2, X, 3, 4, 5.
-4. When FBNeo is confirmed smooth: remove the PS2 engine and its leftovers, recheck overlay, vibration and crop.
-5. Metal Slug 6 (Flycast), optional.

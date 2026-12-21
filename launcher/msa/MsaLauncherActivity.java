@@ -276,7 +276,7 @@ public class MsaLauncherActivity extends Activity {
             title.setGravity(Gravity.CENTER);
             left.addView(title, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
         }
-        TextView sub = text("Neo Geo  |  PlayStation 2", 13, SUB, false);
+        TextView sub = text("PlayStation 2", 13, SUB, false);
         sub.setGravity(Gravity.CENTER);
         left.addView(sub, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(4)));
 
@@ -285,8 +285,8 @@ public class MsaLauncherActivity extends Activity {
         setupBox.setBackground(rounded(CARD, 16));
         setupBox.setPadding(dp(18), dp(16), dp(18), dp(16));
         setupBox.addView(text("Persiapan awal", 18, TXT, true));
-        setupLines = new TextView[4];
-        for (int k = 0; k < 4; k++) {
+        setupLines = new TextView[3];
+        for (int k = 0; k < 3; k++) {
             setupLines[k] = text("", 15, SUB, false);
             setupLines[k].setPadding(0, dp(12), 0, 0);
             setupBox.addView(setupLines[k]);
@@ -435,11 +435,11 @@ public class MsaLauncherActivity extends Activity {
             tabs[k].setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         }
         if (tab == 0) {
-            if (isPs2()) chooseRow("Resolusi", MsaPrefs.UPSCALE, MsaPrefs.UPSCALE_VALUES, MsaPrefs.UPSCALE_LABELS, 1);
+            chooseRow("Resolusi", MsaPrefs.UPSCALE, MsaPrefs.UPSCALE_VALUES, MsaPrefs.UPSCALE_LABELS, 1);
             chooseRow("Tampilan", MsaPrefs.ASPECT, MsaPrefs.ASPECT_VALUES, MsaPrefs.ASPECT_LABELS, 0);
             chooseRow("Renderer", MsaPrefs.RENDERER, MsaPrefs.RENDERER_VALUES, MsaPrefs.RENDERER_LABELS, 0);
             toggleRow("Tampilkan FPS", MsaPrefs.SHOW_FPS, false);
-            if (isPs2()) toggleRow("Lewati logo PS2", MsaPrefs.FAST_BOOT, true);
+            toggleRow("Lewati logo PS2", MsaPrefs.FAST_BOOT, true);
         } else if (tab == 1) {
             valueRow("Atur tombol", "Geser dan ubah ukuran", new View.OnClickListener() {
                 @Override
@@ -480,37 +480,20 @@ public class MsaLauncherActivity extends Activity {
                 }
             });
         } else {
-            valueRow("Mesin", engineLabel(), new View.OnClickListener() {
+            String iso = prefs.getString(MsaPrefs.ISO, "");
+            valueRow("File game (ISO)", iso.isEmpty() ? "Belum dipilih" : new File(iso).getName(), new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    pickEngine();
+                    pickIso();
                 }
             });
-            if (isPs2()) {
-                String iso = prefs.getString(MsaPrefs.ISO, "");
-                valueRow("File game (ISO)", iso.isEmpty() ? "Belum dipilih" : new File(iso).getName(), new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        pickIso();
-                    }
-                });
-                int have = countFiles(new File(extDir(), "system/pcsx2/bios"));
-                valueRow("Folder BIOS", have > 0 ? "Terpasang (" + have + " file)" : "Belum ada", new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        pickBios();
-                    }
-                });
-            } else {
-                String rom = rom();
-                valueRow("File game (ROM)", rom.isEmpty() ? "Belum dipilih" : new File(rom).getName(), new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        pickRom();
-                    }
-                });
-                valueRow("BIOS neogeo.zip", hasNeoBios(rom) ? "Ada" : "Belum ada", null);
-            }
+            int have = countFiles(new File(extDir(), "system/pcsx2/bios"));
+            valueRow("Folder BIOS", have > 0 ? "Terpasang (" + have + " file)" : "Belum ada", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pickBios();
+                }
+            });
             valueRow("Lokasi data", baseDir().getAbsolutePath(), null);
             valueRow("Lokasi log", new File(baseDir(), "logs").getAbsolutePath(), null);
             String ver = "";
@@ -549,8 +532,8 @@ public class MsaLauncherActivity extends Activity {
                 setupLines[k].setText(mark + (k + 1) + ". " + names[k]);
                 setupLines[k].setTextColor(k < st ? OK : (k == st ? TXT : SUB));
             }
-            String[] btn = {"Pilih mesin", "Beri izin", isPs2() ? "Pilih ISO" : "Pilih ROM", "Pilih folder BIOS"};
-            stepBtn.setText(btn[Math.min(st, 3)]);
+            String[] btn = {"Beri izin", "Pilih ISO", "Pilih folder BIOS"};
+            stepBtn.setText(btn[Math.min(st, 2)]);
         } else {
             renderTab();
         }
@@ -646,27 +629,8 @@ public class MsaLauncherActivity extends Activity {
         }
     }
 
-    private String engine() {
-        return prefs.getString(MsaPrefs.ENGINE, "");
-    }
-
-    private boolean hasEngine() {
-        String e = engine();
-        return MsaPrefs.ENGINE_FB.equals(e) || MsaPrefs.ENGINE_PS2.equals(e);
-    }
-
-    private boolean isPs2() {
-        return MsaPrefs.ENGINE_PS2.equals(engine());
-    }
-
-    private String engineLabel() {
-        if (isPs2()) return "ARMSX2 (PlayStation 2)";
-        if (hasEngine()) return "FinalBurn Neo (Neo Geo)";
-        return "Belum dipilih";
-    }
-
     private int setupTotal() {
-        return isPs2() ? 4 : 3;
+        return 3;
     }
 
     private boolean setupDone() {
@@ -674,76 +638,24 @@ public class MsaLauncherActivity extends Activity {
     }
 
     private String[] setupNames() {
-        if (isPs2()) return new String[]{"Pilih mesin", "Izinkan akses file", "Pilih file game (ISO)", "Pilih folder BIOS"};
-        if (hasEngine()) return new String[]{"Pilih mesin", "Izinkan akses file", "Pilih mslug.zip (neogeo.zip satu folder)", ""};
-        return new String[]{"Pilih mesin", "Izinkan akses file", "Pilih file game", ""};
-    }
-
-    private String rom() {
-        String r = prefs.getString(MsaPrefs.ROM, "");
-        if (r.isEmpty()) {
-            String old = prefs.getString(MsaPrefs.ISO, "");
-            if (old.toLowerCase(Locale.US).endsWith(".zip")) return old;
-        }
-        return r;
-    }
-
-    private static boolean hasNeoBios(String rom) {
-        if (rom.isEmpty()) return false;
-        File dir = new File(rom).getParentFile();
-        return dir != null && new File(dir, "neogeo.zip").isFile();
-    }
-
-    private static boolean validRom(String rom) {
-        return rom.toLowerCase(Locale.US).endsWith(".zip") && new File(rom).isFile() && hasNeoBios(rom);
+        return new String[]{"Izinkan akses file", "Pilih file game (ISO)", "Pilih folder BIOS"};
     }
 
     private int setupStep() {
-        if (!hasEngine()) return 0;
-        if (!hasStorage()) return 1;
-        if (isPs2()) {
-            String iso = prefs.getString(MsaPrefs.ISO, "");
-            if (iso.isEmpty() || !new File(iso).isFile()) return 2;
-            boolean haveBios = countFiles(new File(extDir(), "system/pcsx2/bios")) > 0;
-            String bios = prefs.getString(MsaPrefs.BIOS_DIR, "");
-            if (!haveBios && (bios.isEmpty() || !new File(bios).isDirectory())) return 3;
-            return 4;
-        }
-        return validRom(rom()) ? 3 : 2;
+        if (!hasStorage()) return 0;
+        String iso = prefs.getString(MsaPrefs.ISO, "");
+        if (iso.isEmpty() || !new File(iso).isFile()) return 1;
+        boolean haveBios = countFiles(new File(extDir(), "system/pcsx2/bios")) > 0;
+        String bios = prefs.getString(MsaPrefs.BIOS_DIR, "");
+        if (!haveBios && (bios.isEmpty() || !new File(bios).isDirectory())) return 2;
+        return 3;
     }
 
     private void runSetupStep() {
         int st = setupStep();
-        if (st == 0) pickEngine();
-        else if (st == 1) askStorage();
-        else if (st == 2) {
-            if (isPs2()) pickIso();
-            else pickRom();
-        } else if (st == 3) pickBios();
-    }
-
-    private void pickEngine() {
-        final String[] values = {MsaPrefs.ENGINE_FB, MsaPrefs.ENGINE_PS2};
-        String[] labels = {"FinalBurn Neo (Neo Geo, ringan, butuh mslug.zip dan neogeo.zip)", "ARMSX2 (PlayStation 2, butuh ISO dan BIOS PS2, berat)"};
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Pilih mesin game")
-                .setItems(labels, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int which) {
-                        boolean changed = !values[which].equals(engine());
-                        prefs.edit().putString(MsaPrefs.ENGINE, values[which]).commit();
-                        log("Mesin dipilih: " + values[which]);
-                        if (changed) {
-                            inSetup = !setupDone();
-                            menuWanted = true;
-                        }
-                        showMenu();
-                        refresh();
-                        maybeStart();
-                    }
-                })
-                .setNegativeButton("Batal", null)
-                .show();
+        if (st == 0) askStorage();
+        else if (st == 1) pickIso();
+        else if (st == 2) pickBios();
     }
 
     private static int countFiles(File d) {
@@ -754,24 +666,6 @@ public class MsaLauncherActivity extends Activity {
             if (f.isFile()) n++;
         }
         return n;
-    }
-
-    private void pickRom() {
-        if (!hasStorage()) {
-            askStorage();
-            return;
-        }
-        new MsaFileBrowser(this, false, new String[]{".zip"}, new MsaFileBrowser.Callback() {
-            @Override
-            public void onPicked(File f) {
-                prefs.edit().putString(MsaPrefs.ROM, f.getAbsolutePath()).apply();
-                if (!hasNeoBios(f.getAbsolutePath())) {
-                    Toast.makeText(MsaLauncherActivity.this, "neogeo.zip harus satu folder dengan ROM", Toast.LENGTH_LONG).show();
-                }
-                refresh();
-                maybeStart();
-            }
-        }).show(rom());
     }
 
     private void pickIso() {
@@ -806,33 +700,20 @@ public class MsaLauncherActivity extends Activity {
 
     private void play() {
         if (busy) return;
-        if (!hasEngine()) {
-            menuWanted = true;
-            showMenu();
-            pickEngine();
-            return;
-        }
         if (!hasStorage()) {
             menuWanted = true;
             showMenu();
             askStorage();
             return;
         }
-        final boolean ps2 = isPs2();
-        final String iso = ps2 ? prefs.getString(MsaPrefs.ISO, "") : rom();
+        final String iso = prefs.getString(MsaPrefs.ISO, "");
         if (MsaPrefs.logFile().length() > 2L * 1024 * 1024) MsaPrefs.logFile().delete();
-        log("MAIN ditekan. Mesin=" + engine() + " File=" + iso);
-        boolean valid = ps2 ? (!iso.isEmpty() && new File(iso).isFile()) : validRom(iso);
-        if (!valid) {
+        log("MAIN ditekan. File=" + iso);
+        if (iso.isEmpty() || !new File(iso).isFile()) {
             menuWanted = true;
             showMenu();
-            if (ps2) {
-                Toast.makeText(this, "Pilih file ISO dulu", Toast.LENGTH_LONG).show();
-                pickIso();
-            } else {
-                Toast.makeText(this, "Pilih mslug.zip dan pastikan neogeo.zip satu folder", Toast.LENGTH_LONG).show();
-                pickRom();
-            }
+            Toast.makeText(this, "Pilih file ISO dulu", Toast.LENGTH_LONG).show();
+            pickIso();
             return;
         }
         busy = true;
@@ -872,7 +753,7 @@ public class MsaLauncherActivity extends Activity {
     }
 
     private String coreName() {
-        String prefix = isPs2() ? "armsx2" : "fbneo";
+        String prefix = "armsx2";
         try {
             String[] l = getAssets().list("cores");
             if (l != null) {
@@ -887,8 +768,7 @@ public class MsaLauncherActivity extends Activity {
 
     private String prepare(Context c, String iso) {
         String core = coreName();
-        final boolean ps2 = isPs2();
-        if (core == null) return ps2 ? "Core PS2 (ARMSX2) tidak ditemukan di dalam aplikasi." : "Core FinalBurn Neo tidak ditemukan di dalam aplikasi.";
+        if (core == null) return "Core PS2 (ARMSX2) tidak ditemukan di dalam aplikasi.";
         log("Core: " + core);
         File coreDir = new File(getApplicationInfo().dataDir, "cores");
         File coreFile = new File(coreDir, core);
@@ -915,54 +795,52 @@ public class MsaLauncherActivity extends Activity {
         new File(ext, "saves").mkdirs();
         new File(ext, "states").mkdirs();
 
-        if (ps2) {
-            String biosSrc = prefs.getString(MsaPrefs.BIOS_DIR, "");
-            File biosDst = new File(ext, "system/pcsx2/bios");
-            if (!biosDst.exists() && !biosDst.mkdirs()) return "Tidak bisa membuat folder BIOS: " + biosDst;
-            if (!biosSrc.isEmpty()) {
-                File[] files = new File(biosSrc).listFiles();
-                if (files != null) {
-                    for (File f : files) {
-                        if (!f.isFile()) continue;
-                        File dst = new File(biosDst, f.getName());
-                        if (dst.isFile() && dst.length() == f.length()) continue;
-                        try {
-                            copy(new FileInputStream(f), dst);
-                        } catch (java.io.IOException e) {
-                            return "Gagal menyalin BIOS " + f.getName() + ": " + e.getMessage();
-                        }
-                    }
-                }
-            }
-            log("BIOS tujuan: " + biosDst + " (" + countFiles(biosDst) + " file)");
-            if (countFiles(biosDst) == 0) {
-                return "BIOS belum ada. Pilih folder BIOS lalu tekan MAIN lagi.\nTujuan: " + biosDst;
-            }
-
-            File res = new File(ext, "system/pcsx2/resources");
-            File patches = new File(res, "patches.zip");
-            if ((res.isDirectory() || res.mkdirs()) && !patches.exists()) {
-                try {
-                    OutputStream o = new FileOutputStream(patches);
+        String biosSrc = prefs.getString(MsaPrefs.BIOS_DIR, "");
+        File biosDst = new File(ext, "system/pcsx2/bios");
+        if (!biosDst.exists() && !biosDst.mkdirs()) return "Tidak bisa membuat folder BIOS: " + biosDst;
+        if (!biosSrc.isEmpty()) {
+            File[] files = new File(biosSrc).listFiles();
+            if (files != null) {
+                for (File f : files) {
+                    if (!f.isFile()) continue;
+                    File dst = new File(biosDst, f.getName());
+                    if (dst.isFile() && dst.length() == f.length()) continue;
                     try {
-                        o.write(new byte[]{'P', 'K', 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
-                    } finally {
-                        o.close();
+                        copy(new FileInputStream(f), dst);
+                    } catch (java.io.IOException e) {
+                        return "Gagal menyalin BIOS " + f.getName() + ": " + e.getMessage();
                     }
-                } catch (java.io.IOException e) {
-                    log("patches.zip gagal dibuat: " + e.getMessage());
                 }
             }
-
-            String opt = String.format(Locale.US,
-                    "armsx2_upscale = \"%s\"\narmsx2_aspect_ratio = \"%s\"\narmsx2_renderer = \"%s\"\narmsx2_show_fps = \"%s\"\narmsx2_fast_boot = \"%s\"\n",
-                    prefs.getString(MsaPrefs.UPSCALE, "2x"),
-                    prefs.getString(MsaPrefs.ASPECT, "Stretch"),
-                    prefs.getString(MsaPrefs.RENDERER, "Vulkan"),
-                    "disabled",
-                    prefs.getBoolean(MsaPrefs.FAST_BOOT, true) ? "enabled" : "disabled");
-            if (!writeText(new File(ext, "msa-core-options.cfg"), opt)) return "Gagal menulis opsi core.";
         }
+        log("BIOS tujuan: " + biosDst + " (" + countFiles(biosDst) + " file)");
+        if (countFiles(biosDst) == 0) {
+            return "BIOS belum ada. Pilih folder BIOS lalu tekan MAIN lagi.\nTujuan: " + biosDst;
+        }
+
+        File res = new File(ext, "system/pcsx2/resources");
+        File patches = new File(res, "patches.zip");
+        if ((res.isDirectory() || res.mkdirs()) && !patches.exists()) {
+            try {
+                OutputStream o = new FileOutputStream(patches);
+                try {
+                    o.write(new byte[]{'P', 'K', 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+                } finally {
+                    o.close();
+                }
+            } catch (java.io.IOException e) {
+                log("patches.zip gagal dibuat: " + e.getMessage());
+            }
+        }
+
+        String opt = String.format(Locale.US,
+                "armsx2_upscale = \"%s\"\narmsx2_aspect_ratio = \"%s\"\narmsx2_renderer = \"%s\"\narmsx2_show_fps = \"%s\"\narmsx2_fast_boot = \"%s\"\n",
+                prefs.getString(MsaPrefs.UPSCALE, "2x"),
+                prefs.getString(MsaPrefs.ASPECT, "Stretch"),
+                prefs.getString(MsaPrefs.RENDERER, "Vulkan"),
+                "disabled",
+                prefs.getBoolean(MsaPrefs.FAST_BOOT, true) ? "enabled" : "disabled");
+        if (!writeText(new File(ext, "msa-core-options.cfg"), opt)) return "Gagal menulis opsi core.";
 
         String cfg = String.format(Locale.US,
                 "system_directory = \"%s\"\n"
@@ -999,7 +877,6 @@ public class MsaLauncherActivity extends Activity {
 
     private String frontendOptions(File ext) {
         StringBuilder s = new StringBuilder();
-        if (!isPs2()) s.append(line("video_driver", prefs.getString(MsaPrefs.RENDERER, "Vulkan").equals("Vulkan") ? "vulkan" : "gl"));
         java.util.Map<String, String> video = MsaVideo.frontend(this,
                 prefs.getString(MsaPrefs.ASPECT, "Stretch"),
                 MsaVideo.fpsPosition(prefs),
