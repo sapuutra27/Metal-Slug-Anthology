@@ -27,6 +27,19 @@ echo "== applicationId lines after =="
 grep -n "applicationId" "$GRADLE" || true
 grep -qE "^[[:space:]]*applicationId[[:space:]]*=?[[:space:]]*\"$PKG\"" "$GRADLE" || { echo "ERROR: applicationId was not set"; exit 1; }
 
+python3 - "$GRADLE" << 'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1])
+t = p.read_text(encoding="utf-8")
+
+def raise_sdk(m):
+    return m.group(1) + str(max(int(m.group(2)), 30))
+
+t, n = re.subn(r"(\bcompileSdk(?:Version)?[ \t]*=?[ \t]*)(\d+)", raise_sdk, t)
+p.write_text(t, encoding="utf-8")
+print("compileSdk lines checked:", n)
+PY
+
 APP_VERSION="$(tr -d '[:space:]' < "$REPO_DIR/VERSION")"
 [ -n "$APP_VERSION" ] || { echo "ERROR: VERSION file is empty"; exit 1; }
 

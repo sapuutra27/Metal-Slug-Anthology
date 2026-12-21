@@ -17,7 +17,9 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: |
+            11
+            17
 
       - name: Fetch RetroArch
         run: |
@@ -49,6 +51,11 @@ jobs:
       - name: Build
         working-directory: ra/pkg/android/phoenix
         run: |
+          if grep -qE "gradle-[1-6]\.|gradle-7\.[0-2]" gradle/wrapper/gradle-wrapper.properties; then
+            export JAVA_HOME="$JAVA_HOME_11_X64"
+            export PATH="$JAVA_HOME/bin:$PATH"
+          fi
+          java -version
           chmod +x gradlew
           set -o pipefail
           ./gradlew assembleAarch64Debug --no-daemon --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log" || {
