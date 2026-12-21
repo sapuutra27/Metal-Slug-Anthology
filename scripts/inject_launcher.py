@@ -26,6 +26,26 @@ for _ in pkg.split("."):
 dest = root / "com" / "retroarch" / "msa"
 dest.mkdir(parents=True, exist_ok=True)
 
+code = src.read_text(encoding="utf-8")
+src.write_text(re.sub(r"\bfinal\s+(class\s+RetroActivityFuture\b)", r"\1", code), encoding="utf-8")
+
+unix = ra / "frontend" / "drivers" / "platform_unix.c"
+if unix.is_file():
+    c = unix.read_text(encoding="utf-8", errors="surrogateescape")
+    hits = 0
+
+    def redirect(m):
+        global hits
+        near = c[max(0, m.start() - 200):m.start()]
+        if "path" not in near and "dir" not in near:
+            return m.group(0)
+        hits += 1
+        return '"' + (m.group(1) or "") + "MetalSlugAnthology/data" + (m.group(2) or "") + '"'
+
+    c2 = re.sub(r'"(%s/)?RetroArch(/[^"\n]*)?"', redirect, c)
+    unix.write_text(c2, encoding="utf-8", errors="surrogateescape")
+    print("RetroArch folder redirected:", hits)
+
 n = 0
 for j in sorted((repo / "launcher" / "msa").glob("*.java")):
     text = j.read_text(encoding="utf-8").replace("__RETRO_ACTIVITY__", retro_cls)
@@ -78,6 +98,18 @@ for mf in manifests:
         )
         t = t.replace("</application>", block + "    </application>", 1)
 
+    if (android / "phoenix" / "msa-res" / "drawable-nodpi" / "msa_icon.png").is_file():
+        def fix_icon(m):
+            tag = m.group(0)
+            for attr in ("icon", "roundIcon"):
+                value = 'android:%s="@drawable/msa_icon"' % attr
+                tag, hit = re.subn(r'android:%s="[^"]*"' % attr, value, tag)
+                if hit == 0:
+                    tag = tag.replace("<application", "<application " + value, 1)
+            return tag
+
+        t = re.sub(r"<application\b[^>]*>", fix_icon, t, count=1, flags=re.S)
+
     perms = [
         "android.permission.MANAGE_EXTERNAL_STORAGE",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -103,5 +135,21 @@ for mf in manifests:
             for i in range(max(0, ln - 4), min(len(lines), ln + 3)):
                 print("%4d| %s" % (i + 1, lines[i]))
         sys.exit(1)
+    dom = xml.dom.minidom.parseString(t.encode("utf-8"))
+    names = [a.getAttribute("android:name") for a in dom.getElementsByTagName("activity")]
+    if "com.retroarch.msa.MsaGameActivity" not in names:
+        for activity in dom.getElementsByTagName("activity"):
+            if not activity.getAttribute("android:name").endswith("RetroActivityFuture"):
+                continue
+            game = activity.cloneNode(True)
+            for child in list(game.getElementsByTagName("intent-filter")):
+                child.parentNode.removeChild(child)
+            game.setAttribute("android:name", "com.retroarch.msa.MsaGameActivity")
+            game.setAttribute("android:process", ":game")
+            game.setAttribute("android:exported", "false")
+            game.setAttribute("android:launchMode", "singleTop")
+            activity.parentNode.appendChild(game)
+            break
+    t = dom.toxml("utf-8").decode("utf-8")
     mf.write_text(t, encoding="utf-8")
     print("manifest patched:", mf)

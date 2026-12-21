@@ -98,6 +98,15 @@ else
   echo "branding/ic_launcher.png not found, keeping default icon"
 fi
 
+mkdir -p "$P/assets/msa" "$P/msa-res/drawable-nodpi"
+cp -v "$REPO_DIR/assets/logo.png" "$P/assets/msa/logo.png"
+if [ -f "$REPO_DIR/branding/ic_launcher.png" ]; then
+  cp -v "$REPO_DIR/branding/ic_launcher.png" "$P/msa-res/drawable-nodpi/msa_icon.png"
+  if ! grep -q "msa-res" "$GRADLE"; then
+    printf "\nandroid {\n    sourceSets {\n        main {\n            res.srcDir 'msa-res'\n        }\n    }\n}\n" >> "$GRADLE"
+  fi
+fi
+
 echo "== inject native launcher =="
 python3 "$REPO_DIR/scripts/inject_launcher.py" "$RA_DIR" "$REPO_DIR"
 echo "== MainMenuActivity.startRetroActivity (reference) =="

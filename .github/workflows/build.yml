@@ -5,7 +5,7 @@ on:
     inputs:
       ra_ref:
         description: RetroArch branch, tag or commit
-        default: master
+        default: v1.22.2
 
 jobs:
   build:

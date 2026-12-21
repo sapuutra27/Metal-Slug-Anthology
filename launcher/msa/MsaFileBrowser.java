@@ -3,7 +3,10 @@ package com.retroarch.msa;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.os.Build;
 import android.os.Environment;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
@@ -15,6 +18,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -48,8 +52,6 @@ final class MsaFileBrowser {
             if (f.isFile()) f = f.getParentFile();
             if (f != null && f.isDirectory()) start = f;
         }
-        if (start == null) start = Environment.getExternalStorageDirectory();
-
         ListView lv = new ListView(ctx);
         adapter = new ArrayAdapter<String>(ctx, android.R.layout.simple_list_item_1, labels) {
             @Override
@@ -92,7 +94,53 @@ final class MsaFileBrowser {
         }
         dialog = b.create();
         dialog.show();
-        open(start);
+        if (start != null) open(start);
+        else if (!sdRoots().isEmpty()) openRoots();
+        else open(Environment.getExternalStorageDirectory());
+    }
+
+    private void addPath(LinkedHashSet<String> set, String path) {
+        File internal = Environment.getExternalStorageDirectory();
+        if (internal != null && internal.getAbsolutePath().equals(path)) return;
+        if (new File(path).isDirectory()) set.add(path);
+    }
+
+    private LinkedHashSet<String> sdRoots() {
+        LinkedHashSet<String> set = new LinkedHashSet<String>();
+        if (Build.VERSION.SDK_INT >= 19) {
+            File[] dirs = ctx.getExternalFilesDirs(null);
+            if (dirs != null) {
+                for (File d : dirs) {
+                    if (d == null) continue;
+                    String p = d.getAbsolutePath();
+                    int cut = p.indexOf("/Android/");
+                    if (cut > 0) addPath(set, p.substring(0, cut));
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 24) {
+            StorageManager sm = (StorageManager) ctx.getSystemService(Context.STORAGE_SERVICE);
+            if (sm != null) {
+                for (StorageVolume v : sm.getStorageVolumes()) {
+                    String uuid = v.getUuid();
+                    if (!v.isPrimary() && uuid != null) addPath(set, "/storage/" + uuid);
+                }
+            }
+        }
+        File[] vols = new File("/storage").listFiles();
+        if (vols != null) {
+            for (File v : vols) {
+                String n = v.getName();
+                if (!n.equals("emulated") && !n.equals("self") && v.canRead()) addPath(set, v.getAbsolutePath());
+            }
+        }
+        return set;
+    }
+
+    private boolean isRoot(File dir) {
+        File internal = Environment.getExternalStorageDirectory();
+        String p = dir.getAbsolutePath();
+        return (internal != null && internal.getAbsolutePath().equals(p)) || sdRoots().contains(p);
     }
 
     private boolean extOk(String name) {
@@ -114,16 +162,12 @@ final class MsaFileBrowser {
             entries.add(ext);
             labels.add("Penyimpanan internal");
         }
-        File[] vols = new File("/storage").listFiles();
-        if (vols != null) {
-            for (File v : vols) {
-                if (v.isDirectory() && !v.getName().equals("emulated") && !v.getName().equals("self") && v.canRead()) {
-                    entries.add(v);
-                    labels.add("Kartu SD: " + v.getName());
-                }
-            }
+        for (String path : sdRoots()) {
+            File v = new File(path);
+            entries.add(v);
+            labels.add("Kartu SD: " + v.getName());
         }
-        refreshTitle("/");
+        refreshTitle("Pilih penyimpanan");
     }
 
     private void open(File dir) {
@@ -131,7 +175,7 @@ final class MsaFileBrowser {
         entries.clear();
         labels.clear();
         current = dir;
-        parent = dir.getParentFile();
+        parent = isRoot(dir) ? null : dir.getParentFile();
         entries.add(null);
         labels.add("\u2B06  ..");
         if (list != null) {

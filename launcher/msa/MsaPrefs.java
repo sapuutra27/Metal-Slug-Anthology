@@ -24,6 +24,11 @@ final class MsaPrefs {
 
     private MsaPrefs() {}
 
+    static java.io.File logFile() {
+        return new java.io.File(android.os.Environment.getExternalStorageDirectory(),
+                "MetalSlugAnthology/logs/MetalSlugAnthology.log");
+    }
+
     static SharedPreferences get(Context c) {
         return c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }

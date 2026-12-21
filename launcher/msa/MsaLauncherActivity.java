@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -23,6 +25,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CompoundButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -38,7 +41,9 @@ import java.io.OutputStream;
 import java.util.Locale;
 
 public class MsaLauncherActivity extends Activity {
-    private static final String RETRO_ACTIVITY = "__RETRO_ACTIVITY__";
+    static final String EXTRA_ACTION = "msa_action";
+    static final String EXTRA_SETTINGS = "msa_settings";
+    private static final int REQ_CONTROLS = 4102;
     private static final int REQ_STORAGE = 4101;
     private static final int BG = 0xFF0B0B0C;
     private static final int CARD = 0xFF17181A;
@@ -49,6 +54,7 @@ public class MsaLauncherActivity extends Activity {
     private static final int ORANGE = 0xFFE8761B;
 
     private SharedPreferences prefs;
+    private ImageView logo;
     private LinearLayout setupBox;
     private TextView[] setupLines;
     private Button stepBtn;
@@ -67,6 +73,42 @@ public class MsaLauncherActivity extends Activity {
         prefs = MsaPrefs.get(this);
         buildUi();
         refresh();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String action = intent.getStringExtra(EXTRA_ACTION);
+        if (action == null) return;
+        Bundle s = intent.getBundleExtra(EXTRA_SETTINGS);
+        if (s != null) {
+            SharedPreferences.Editor e = prefs.edit();
+            for (String key : s.keySet()) {
+                if (MsaPrefs.SHOW_FPS.equals(key)) e.putBoolean(key, s.getBoolean(key));
+                else if (MsaPrefs.OPACITY.equals(key)) e.putFloat(key, s.getFloat(key));
+                else if (MsaPrefs.UPSCALE.equals(key) || MsaPrefs.ASPECT.equals(key) || MsaPrefs.RENDERER.equals(key)) {
+                    e.putString(key, s.getString(key));
+                }
+            }
+            e.apply();
+        }
+        if (action.equals("restart")) playLater();
+        else if (action.equals("controls")) startActivityForResult(new Intent(this, MsaControlsActivity.class), REQ_CONTROLS);
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_CONTROLS) playLater();
+    }
+
+    private void playLater() {
+        mainBtn.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                play();
+            }
+        }, 1200);
     }
 
     @Override
@@ -120,10 +162,23 @@ public class MsaLauncherActivity extends Activity {
         root.setFitsSystemWindows(true);
         root.setPadding(dp(18), dp(14), dp(18), dp(16));
 
-        TextView title = text("Metal Slug Anthology", 20, TXT, true);
-        root.addView(title);
+        root.setGravity(Gravity.CENTER_VERTICAL);
+
+        Bitmap art = loadLogo();
+        if (art != null) {
+            logo = new ImageView(this);
+            logo.setImageBitmap(art);
+            logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            logo.setContentDescription("Metal Slug Anthology");
+            root.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(180)));
+        } else {
+            TextView title = text("Metal Slug Anthology", 20, TXT, true);
+            title.setGravity(Gravity.CENTER);
+            root.addView(title, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+        }
         TextView sub = text("PlayStation 2", 13, SUB, false);
-        root.addView(sub);
+        sub.setGravity(Gravity.CENTER);
+        root.addView(sub, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(4)));
 
         setupBox = new LinearLayout(this);
         setupBox.setOrientation(LinearLayout.VERTICAL);
@@ -172,6 +227,8 @@ public class MsaLauncherActivity extends Activity {
         scroll = new ScrollView(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        scroll.setFillViewport(true);
         scroll.addView(content, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         sp.topMargin = dp(14);
@@ -188,6 +245,20 @@ public class MsaLauncherActivity extends Activity {
         root.addView(mainBtn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(60), dp(12)));
 
         setContentView(root);
+    }
+
+    private Bitmap loadLogo() {
+        try {
+            InputStream in = getAssets().open("msa/logo.png");
+            try {
+                return BitmapFactory.decodeStream(in);
+            } finally {
+                in.close();
+            }
+        } catch (java.io.IOException e) {
+            log("Logo gagal dimuat: " + e.getMessage());
+            return null;
+        }
     }
 
     private LinearLayout card() {
@@ -337,6 +408,11 @@ public class MsaLauncherActivity extends Activity {
         ensureFolders();
         int st = setupStep();
         boolean ready = st >= 3;
+        if (logo != null) {
+            ViewGroup.LayoutParams size = logo.getLayoutParams();
+            size.height = dp(ready ? 120 : 180);
+            logo.setLayoutParams(size);
+        }
         setupBox.setVisibility(ready ? View.GONE : View.VISIBLE);
         tabBar.setVisibility(ready ? View.VISIBLE : View.GONE);
         scroll.setVisibility(ready ? View.VISIBLE : View.GONE);
@@ -411,7 +487,7 @@ public class MsaLauncherActivity extends Activity {
         try {
             File dir = logDir();
             if (!dir.exists() && !dir.mkdirs()) return;
-            java.io.FileWriter w = new java.io.FileWriter(new File(dir, "launcher.log"), true);
+            java.io.FileWriter w = new java.io.FileWriter(MsaPrefs.logFile(), true);
             try {
                 w.write(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new java.util.Date()) + "  " + msg + "\n");
             } finally {
@@ -485,6 +561,7 @@ public class MsaLauncherActivity extends Activity {
             return;
         }
         final String iso = prefs.getString(MsaPrefs.ISO, "");
+        if (MsaPrefs.logFile().length() > 2L * 1024 * 1024) MsaPrefs.logFile().delete();
         log("MAIN ditekan. ISO=" + iso);
         if (iso.isEmpty() || !new File(iso).isFile()) {
             Toast.makeText(this, "Pilih file ISO dulu", Toast.LENGTH_LONG).show();
@@ -586,6 +663,21 @@ public class MsaLauncherActivity extends Activity {
         new File(ext, "saves").mkdirs();
         new File(ext, "states").mkdirs();
 
+        File res = new File(ext, "system/pcsx2/resources");
+        File patches = new File(res, "patches.zip");
+        if ((res.isDirectory() || res.mkdirs()) && !patches.exists()) {
+            try {
+                OutputStream o = new FileOutputStream(patches);
+                try {
+                    o.write(new byte[]{'P', 'K', 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+                } finally {
+                    o.close();
+                }
+            } catch (java.io.IOException e) {
+                log("patches.zip gagal dibuat: " + e.getMessage());
+            }
+        }
+
         String opt = String.format(Locale.US,
                 "armsx2_upscale = \"%s\"\narmsx2_aspect_ratio = \"%s\"\narmsx2_renderer = \"%s\"\narmsx2_show_fps = \"%s\"\narmsx2_fast_boot = \"%s\"\n",
                 prefs.getString(MsaPrefs.UPSCALE, "2x"),
@@ -606,14 +698,10 @@ public class MsaLauncherActivity extends Activity {
                         + "input_overlay_hide_in_menu = \"true\"\n"
                         + "input_overlay_show_physical_inputs = \"false\"\n"
                         + "video_fullscreen = \"true\"\n"
-                        + "video_aspect_ratio_auto = \"true\"\n"
-                        + "video_scale_integer = \"false\"\n"
                         + "video_allow_rotate = \"true\"\n"
                         + "config_save_on_exit = \"false\"\n"
                         + "log_verbosity = \"true\"\n"
-                        + "log_to_file = \"true\"\n"
-                        + "log_to_file_timestamp = \"true\"\n"
-                        + "log_dir = \"%s\"\n"
+                        + "log_to_file = \"false\"\n"
                         + "pause_nonactive = \"true\"\n"
                         + "menu_show_load_core = \"false\"\n"
                         + "menu_show_load_content = \"false\"\n",
@@ -622,10 +710,39 @@ public class MsaLauncherActivity extends Activity {
                 new File(ext, "states").getAbsolutePath(),
                 new File(ext, "msa-core-options.cfg").getAbsolutePath(),
                 new File(ovDir, "msa_ps2.cfg").getAbsolutePath(),
-                prefs.getFloat(MsaPrefs.OPACITY, 0.8f),
-                logDir().getAbsolutePath());
+                prefs.getFloat(MsaPrefs.OPACITY, 0.8f));
+        cfg += frontendOptions(ext);
         if (!writeText(new File(ext, "msa_retroarch.cfg"), cfg)) return "Gagal menulis konfigurasi.";
         return null;
+    }
+
+    private static String line(String key, String value) {
+        return key + " = \"" + value + "\"\n";
+    }
+
+    private String frontendOptions(File ext) {
+        StringBuilder s = new StringBuilder();
+        String aspect = prefs.getString(MsaPrefs.ASPECT, "Stretch");
+        boolean stretch = aspect.equals("Stretch");
+        String index = stretch ? "24" : aspect.equals("4:3") ? "0" : aspect.equals("16:9") ? "1" : "22";
+        s.append(line("video_force_aspect", stretch ? "false" : "true"));
+        s.append(line("video_aspect_ratio_auto", index.equals("22") ? "true" : "false"));
+        s.append(line("aspect_ratio_index", index));
+        String[] off = {"menu_enable_widgets", "video_font_enable", "menu_show_start_screen",
+                "bundle_assets_extract_enable", "history_list_enable", "content_runtime_log",
+                "savestate_thread_enable"};
+        for (String k : off) s.append(line(k, "false"));
+        s.append(line("video_notch_write_over_enable", "true"));
+        s.append(line("menu_driver", "null"));
+        s.append(line("input_menu_toggle", "nul"));
+        s.append(line("input_menu_toggle_gamepad_combo", "0"));
+        String base = new File(ext, "frontend").getAbsolutePath();
+        String[] dirs = {"playlist_directory", "thumbnails_directory", "screenshot_directory",
+                "cache_directory", "rgui_config_directory", "input_remapping_directory",
+                "content_database_path", "cheat_database_path", "core_assets_directory",
+                "recording_output_directory", "recording_config_directory", "assets_directory"};
+        for (String k : dirs) s.append(line(k, base + "/" + k));
+        return s.toString();
     }
 
     private static boolean writeText(File f, String s) {
@@ -665,7 +782,7 @@ public class MsaLauncherActivity extends Activity {
         if (core == null) return;
         File ext = extDir();
         Intent i = new Intent();
-        i.setComponent(new ComponentName(getPackageName(), RETRO_ACTIVITY));
+        i.setComponent(new ComponentName(this, MsaGameActivity.class));
         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
         String ime = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
         String sd = Environment.getExternalStorageDirectory().getAbsolutePath();

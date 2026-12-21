@@ -203,7 +203,7 @@ final class MsaLayout {
             StringBuilder d = new StringBuilder();
             int n = 0;
             for (int i = 0; i < COUNT; i++) {
-                if (!v[i]) continue;
+                if (!v[i] && i != MENU) continue;
                 float size = s[i] * H;
                 float cx = x[i] * W;
                 float cy = y[i] * H;
@@ -242,12 +242,14 @@ final class MsaLayout {
                     case TRIANGLE:
                         d.append(desc(n++, "x", nx, ny, "radial", hw, hh));
                         break;
+                    case MENU:
+                        break;
                     default: {
                         float bw = size * (i >= START ? 1.5f : 1.3f) / 2f / W;
                         float bh = size * 0.25f / H;
                         String in = i == L1 ? "l" : i == L2 ? "l2" : i == R1 ? "r" : i == R2 ? "r2"
                                 : i == START ? "start" : i == SELECT ? "select"
-                                : i == SAVE ? "save_state" : i == LOAD ? "load_state" : "menu_toggle";
+                                : i == SAVE ? "save_state" : "load_state";
                         d.append(desc(n++, in, nx, ny, "rect", bw, bh));
                         break;
                     }
