@@ -82,7 +82,7 @@ public class MsaLauncherActivity extends Activity {
             finish();
             return;
         }
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         prefs = MsaPrefs.get(this);
         if (b != null) {
             launched = b.getBoolean("launched");
@@ -247,12 +247,22 @@ public class MsaLauncherActivity extends Activity {
 
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        root.setOrientation(LinearLayout.HORIZONTAL);
         root.setBackgroundColor(BG);
         root.setFitsSystemWindows(true);
         root.setPadding(dp(18), dp(14), dp(18), dp(16));
 
-        root.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2f));
+
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3f);
+        rp.leftMargin = dp(18);
+        root.addView(right, rp);
 
         Bitmap art = loadLogo();
         if (art != null) {
@@ -260,15 +270,15 @@ public class MsaLauncherActivity extends Activity {
             logo.setImageBitmap(art);
             logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
             logo.setContentDescription("Metal Slug Anthology");
-            root.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(180)));
+            left.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)));
         } else {
             TextView title = text("Metal Slug Anthology", 20, TXT, true);
             title.setGravity(Gravity.CENTER);
-            root.addView(title, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+            left.addView(title, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
         }
         TextView sub = text("PlayStation 2", 13, SUB, false);
         sub.setGravity(Gravity.CENTER);
-        root.addView(sub, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(4)));
+        left.addView(sub, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(4)));
 
         setupBox = new LinearLayout(this);
         setupBox.setOrientation(LinearLayout.VERTICAL);
@@ -289,7 +299,7 @@ public class MsaLauncherActivity extends Activity {
             }
         });
         setupBox.addView(stepBtn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(54), dp(20)));
-        root.addView(setupBox, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(22)));
+        right.addView(setupBox, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
 
         tabBar = new LinearLayout(this);
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -312,7 +322,7 @@ public class MsaLauncherActivity extends Activity {
             tabBar.addView(t, p);
             tabs[k] = t;
         }
-        root.addView(tabBar, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(20)));
+        right.addView(tabBar, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
 
         scroll = new ScrollView(this);
         content = new LinearLayout(this);
@@ -322,7 +332,7 @@ public class MsaLauncherActivity extends Activity {
         scroll.addView(content, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         sp.topMargin = dp(14);
-        root.addView(scroll, sp);
+        right.addView(scroll, sp);
 
         mainBtn = bigButton("MAIN", ORANGE, BG);
         mainBtn.setTextSize(20);
@@ -332,7 +342,7 @@ public class MsaLauncherActivity extends Activity {
                 play();
             }
         });
-        root.addView(mainBtn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(60), dp(12)));
+        left.addView(mainBtn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(60), dp(16)));
 
         menuRoot = root;
     }
@@ -502,7 +512,7 @@ public class MsaLauncherActivity extends Activity {
         boolean ready = st >= 3;
         if (logo != null) {
             ViewGroup.LayoutParams size = logo.getLayoutParams();
-            size.height = dp(ready ? 120 : 180);
+            size.height = dp(ready ? 150 : 170);
             logo.setLayoutParams(size);
         }
         setupBox.setVisibility(ready ? View.GONE : View.VISIBLE);

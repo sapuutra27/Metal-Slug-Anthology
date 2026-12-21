@@ -242,7 +242,7 @@ for mf in manifests:
             '\n        <activity android:name="com.retroarch.msa.MsaLauncherActivity"\n'
             '            android:label="Metal Slug Anthology"\n'
             '            android:exported="true"\n'
-            '            android:screenOrientation="portrait"\n'
+            '            android:screenOrientation="sensorLandscape"\n'
             '            android:theme="@android:style/Theme.Material.NoActionBar">\n'
             '            <intent-filter>\n'
             '                <action android:name="android.intent.action.MAIN" />\n'
