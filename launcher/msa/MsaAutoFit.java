@@ -1,0 +1,155 @@
+package com.retroarch.msa;
+
+import android.annotation.TargetApi;
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.PixelCopy;
+import android.view.Surface;
+
+@TargetApi(24)
+final class MsaAutoFit {
+    private static final int W = 240;
+    private static final int H = 108;
+    private static final float MAX_BAR = 0.2f;
+    private static final float STEP = 0.015f;
+    private static final float[][] COLUMNS = {{0.01f, 0.12f}, {0.61f, 0.67f}, {0.89f, 0.99f}};
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Bitmap frame = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+    private final int[] pixels = new int[W * H];
+    private final int screenHeight;
+
+    private Surface surface;
+    private boolean running;
+    private boolean flipped;
+    private boolean verify;
+    private int generation;
+    private float top = 0f;
+    private float bottom = 1f;
+    private float seenTop = -1f;
+    private float seenBottom = -1f;
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            capture();
+        }
+    };
+
+    MsaAutoFit(int screenHeight) {
+        this.screenHeight = screenHeight;
+    }
+
+    void setSurface(Surface s) {
+        surface = s;
+    }
+
+    void start() {
+        stop();
+        running = true;
+        handler.postDelayed(tick, 1500);
+    }
+
+    void stop() {
+        running = false;
+        generation++;
+        handler.removeCallbacks(tick);
+        top = 0f;
+        bottom = 1f;
+        seenTop = -1f;
+        seenBottom = -1f;
+        verify = false;
+    }
+
+    private void capture() {
+        if (!running) return;
+        if (surface == null || !surface.isValid()) {
+            handler.postDelayed(tick, 500);
+            return;
+        }
+        final int current = generation;
+        try {
+            PixelCopy.request(surface, frame, new PixelCopy.OnPixelCopyFinishedListener() {
+                @Override
+                public void onPixelCopyFinished(int result) {
+                    if (current != generation) return;
+                    if (result == PixelCopy.SUCCESS) analyze();
+                    handler.postDelayed(tick, 500);
+                }
+            }, handler);
+        } catch (IllegalArgumentException e) {
+            Log.w("MSA", "autofit: " + e.getMessage());
+            handler.postDelayed(tick, 1000);
+        }
+    }
+
+    private boolean dark(int y) {
+        int total = 0;
+        int black = 0;
+        for (float[] c : COLUMNS) {
+            for (int x = (int) (c[0] * W); x < (int) (c[1] * W); x++) {
+                int p = pixels[y * W + x];
+                total++;
+                if (((p >> 16) & 255) < 14 && ((p >> 8) & 255) < 14 && (p & 255) < 14) black++;
+            }
+        }
+        return black * 100 >= total * 95;
+    }
+
+    private void analyze() {
+        frame.getPixels(pixels, 0, W, 0, 0, W, H);
+        int first = 0;
+        while (first < H && dark(first)) first++;
+        if (first == H) {
+            if (top != 0f || bottom != 1f) apply(0f, 1f);
+            verify = false;
+            return;
+        }
+        int last = H;
+        while (last > first && dark(last - 1)) last--;
+        float barTop = first / (float) H;
+        float barBottom = (H - last) / (float) H;
+        if (barTop > MAX_BAR || barBottom > MAX_BAR) return;
+
+        if (Math.abs(barTop - seenTop) > STEP || Math.abs(barBottom - seenBottom) > STEP) {
+            seenTop = barTop;
+            seenBottom = barBottom;
+            return;
+        }
+        if (barTop < STEP && barBottom < STEP) {
+            verify = false;
+            return;
+        }
+        if (verify) {
+            flipped = !flipped;
+            verify = false;
+            apply(top, bottom);
+            return;
+        }
+        float height = 1f / (bottom - top);
+        float origin = -top * height;
+        float newTop = Math.max(0f, Math.min(MAX_BAR, (barTop - origin) / height));
+        float newBottom = Math.max(1f - MAX_BAR, Math.min(1f, (1f - barBottom - origin) / height));
+        boolean uneven = Math.abs(newTop - (1f - newBottom)) > STEP;
+        apply(newTop, newBottom);
+        verify = uneven;
+    }
+
+    private void apply(float newTop, float newBottom) {
+        top = newTop;
+        bottom = newBottom;
+        seenTop = -1f;
+        seenBottom = -1f;
+        float height = 1f / (bottom - top);
+        float origin = -top * height;
+        if (flipped) origin = 1f - height - origin;
+        MsaGameActivity.nativeSet("custom_viewport_height", String.valueOf(Math.round(height * screenHeight)));
+        MsaGameActivity.nativeSet("custom_viewport_y", String.valueOf(Math.round(origin * screenHeight)));
+        MsaGameActivity.nativeSet("video_force_aspect", "true");
+        MsaGameActivity.nativeSet("video_aspect_ratio_auto", "false");
+        MsaGameActivity.nativeSet("aspect_ratio_index", "23");
+        Log.i("MSA", "autofit atas=" + top + " bawah=" + bottom + " balik=" + flipped);
+    }
+}

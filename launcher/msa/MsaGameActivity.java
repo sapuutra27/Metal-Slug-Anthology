@@ -25,8 +25,8 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private static final String[] OPACITY_LABELS = {"20%", "40%", "60%", "80%", "100%"};
     private static final String[] FPS_VALUES = {"0", "1", "2", "3", "4"};
     private static final String[] FPS_LABELS = {"Mati", "Kiri atas", "Kanan atas", "Kiri bawah", "Kanan bawah"};
-    private static final String[] CROP_VALUES = {"0", "5", "10", "15", "20", "25"};
-    private static final String[] CROP_LABELS = {"Mati", "5%", "10%", "15%", "20%", "25%"};
+    private static final String[] CROP_VALUES = {"auto", "0", "5", "10", "15", "20", "25"};
+    private static final String[] CROP_LABELS = {"Otomatis", "Mati", "5%", "10%", "15%", "20%", "25%"};
     private static final String[] SHIFT_VALUES = {"-10", "-7", "-5", "-3", "0", "3", "5", "7", "10"};
     private static final String[] SHIFT_LABELS = {"-10%", "-7%", "-5%", "-3%", "0", "+3%", "+5%", "+7%", "+10%"};
 
@@ -38,6 +38,8 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private int shift;
     private int opacity;
     private boolean live;
+    private MsaAutoFit autoFit;
+    private android.view.Surface surface;
     private View panel;
     private Process logcat;
     private View menuKey;
@@ -64,6 +66,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
 
     @Override
     public void onDestroy() {
+        if (autoFit != null) autoFit.stop();
         closePanel();
         removeMenuKey();
         super.onDestroy();
@@ -126,7 +129,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         menuKey = null;
     }
 
-    private static native void nativeSet(String key, String value);
+    static native void nativeSet(String key, String value);
 
     private void loadNative() {
         try {
@@ -148,7 +151,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         aspect = MsaPrefs.indexOf(MsaPrefs.ASPECT_VALUES, s.getString(MsaPrefs.ASPECT, "Stretch"), 0);
         renderer = MsaPrefs.indexOf(MsaPrefs.RENDERER_VALUES, s.getString(MsaPrefs.RENDERER, "Vulkan"), 0);
         fps = MsaVideo.fpsPosition(s);
-        crop = MsaPrefs.indexOf(CROP_VALUES, s.getString(MsaPrefs.CROP, "0"), 0);
+        crop = MsaPrefs.indexOf(CROP_VALUES, s.getString(MsaPrefs.CROP, "auto"), 0);
         shift = MsaPrefs.indexOf(SHIFT_VALUES, s.getString(MsaPrefs.SHIFT, "0"), 4);
         opacity = Math.max(0, Math.min(4, Math.round(s.getFloat(MsaPrefs.OPACITY, 0.8f) * 5f) - 1));
     }
@@ -158,14 +161,37 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         try {
             java.util.Map<String, String> m = MsaVideo.frontend(this, MsaPrefs.ASPECT_VALUES[aspect], fps,
                     Float.parseFloat(OPACITY_VALUES[opacity]),
-                    Integer.parseInt(CROP_VALUES[crop]), Integer.parseInt(SHIFT_VALUES[shift]));
+                    MsaVideo.parse(CROP_VALUES[crop], 0), Integer.parseInt(SHIFT_VALUES[shift]));
             m.put("armsx2_upscale", MsaPrefs.UPSCALE_VALUES[upscale]);
             m.put("armsx2_aspect_ratio", MsaPrefs.ASPECT_VALUES[aspect]);
             for (java.util.Map.Entry<String, String> e : m.entrySet()) nativeSet(e.getKey(), e.getValue());
+            updateAutoFit();
         } catch (UnsatisfiedLinkError e) {
             live = false;
             Log.w("MSA", "ubah langsung tidak tersedia: " + e.getMessage());
         }
+    }
+
+    private void updateAutoFit() {
+        if (Build.VERSION.SDK_INT < 24) return;
+        if (autoFit == null) autoFit = new MsaAutoFit(MsaVideo.screen(this)[1]);
+        autoFit.setSurface(surface);
+        if (live && CROP_VALUES[crop].equals("auto") && MsaPrefs.ASPECT_VALUES[aspect].equals("Stretch")) autoFit.start();
+        else autoFit.stop();
+    }
+
+    @Override
+    public void surfaceChanged(android.view.SurfaceHolder holder, int format, int width, int height) {
+        super.surfaceChanged(holder, format, width, height);
+        surface = holder.getSurface();
+        if (autoFit != null) autoFit.setSurface(surface);
+    }
+
+    @Override
+    public void surfaceDestroyed(android.view.SurfaceHolder holder) {
+        surface = null;
+        if (autoFit != null) autoFit.setSurface(null);
+        super.surfaceDestroyed(holder);
     }
 
     private int dp(int v) {
