@@ -17,6 +17,14 @@ Launcher for one PS2 game: RetroArch `v1.22.2` + ARMSX2 core. Owner: TwentySeven
 - Revisions: send only changed files, whole, in a zip with repo-relative paths.
 - Give a one-line English commit message (single `-m`, no Co-Authored-By); it becomes the build name.
 - Say what was not compiled or tested.
+- After every update, give the Termux commands in one block, ready to paste, with the real zip name, changed files and commit message:
+  ```
+  cd ~/msa
+  unzip -o /sdcard/Download/<zip name>.zip
+  git add <changed files>
+  git commit -m "<message>"
+  git push
+  ```
 
 ## Facts
 - Game runs on Android, user pushes from Termux (`~/msa`).
