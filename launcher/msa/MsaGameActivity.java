@@ -255,8 +255,8 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
 
     private void fill(final LinearLayout list) {
         list.removeAllViews();
-        TextView title = label("PENGATURAN", 15, 0xFFFFB300);
-        list.addView(title);
+        list.addView(label("ANDROID OPTIONS", 17, 0xFFFFFFFF));
+        list.addView(label("GRAFIS", 12, 0xFFFFB300));
         row(list, "Resolusi", MsaPrefs.UPSCALE_VALUES[upscale], new Step() {
             @Override
             public void move(int d) {
@@ -293,13 +293,6 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
                 if (fps != 0) MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.FPS_POS, FPS_VALUES[fps]);
             }
         });
-        row(list, "Tombol", OPACITY_LABELS[opacity], new Step() {
-            @Override
-            public void move(int d) {
-                opacity = wrap(opacity + d, OPACITY_VALUES.length);
-                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.OPACITY, OPACITY_VALUES[opacity]);
-            }
-        });
         row(list, "Renderer", MsaPrefs.RENDERER_VALUES[renderer], new Step() {
             @Override
             public void move(int d) {
@@ -307,8 +300,17 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
                 MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.RENDERER, MsaPrefs.RENDERER_VALUES[renderer]);
             }
         });
-        button(list, "Mulai ulang (untuk Renderer)", "restart");
-        button(list, "Atur posisi tombol", "controls");
+        button(list, "Terapkan Renderer (mulai ulang)", "restart");
+        list.addView(label("TOMBOL", 12, 0xFFFFB300));
+        row(list, "Transparansi", OPACITY_LABELS[opacity], new Step() {
+            @Override
+            public void move(int d) {
+                opacity = wrap(opacity + d, OPACITY_VALUES.length);
+                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.OPACITY, OPACITY_VALUES[opacity]);
+            }
+        });
+        button(list, "Atur posisi & ukuran", "controls");
+        list.addView(label("GAME", 12, 0xFFFFB300));
         button(list, "Keluar game", "exit");
         TextView close = label("Tutup", 16, 0xFFFFB300);
         close.setGravity(Gravity.CENTER);

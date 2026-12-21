@@ -14,7 +14,7 @@ final class MsaAutoFit {
     private static final int H = 108;
     private static final float MAX_BAR = 0.2f;
     private static final float STEP = 0.015f;
-    private static final float[][] COLUMNS = {{0.01f, 0.12f}, {0.61f, 0.67f}, {0.89f, 0.99f}};
+    private static final float[][] COLUMNS = {{0.005f, 0.03f}, {0.63f, 0.69f}, {0.97f, 0.995f}};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Bitmap frame = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);

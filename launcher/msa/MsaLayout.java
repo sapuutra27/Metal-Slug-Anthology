@@ -19,7 +19,7 @@ final class MsaLayout {
             L1 = 7, L2 = 8, R1 = 9, R2 = 10, START = 11, SELECT = 12, SAVE = 13, LOAD = 14, MENU = 15, COUNT = 16;
 
     static final String[] NAMES = {"D-Pad", "Analog L", "Analog R", "X", "O", "Kotak", "Segitiga",
-            "L1", "L2", "R1", "R2", "Start", "Select", "Save", "Load", "Menu"};
+            "L1", "L2", "R1", "R2", "Start", "Select", "Save", "Load", "Options"};
 
     static final float[] DEF_X = {0.13f, 0.30f, 0.70f, 0.86f, 0.93f, 0.79f, 0.86f,
             0.08f, 0.08f, 0.92f, 0.92f, 0.58f, 0.42f, 0.18f, 0.26f, 0.50f};
@@ -84,64 +84,83 @@ final class MsaLayout {
         return a < lo ? lo : (a > hi ? hi : a);
     }
 
+    private static Paint solid(int color, int alpha, float fade) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(color);
+        p.setAlpha(Math.round(alpha * fade));
+        return p;
+    }
+
+    private static Paint stroke(int color, int alpha, float width, float fade) {
+        Paint p = solid(color, alpha, fade);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(width);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        return p;
+    }
+
     static void draw(Canvas cv, int i, float cx, float cy, float size, Paint fill, Paint line, Paint text) {
         float h = size / 2f;
+        float fade = fill.getAlpha() < 40 ? 0.3f : 1f;
+        boolean selected = fill.getAlpha() >= 120;
+        Paint base = solid(selected ? 0xFFFFB300 : 0xFF000000, selected ? 140 : 90, fade);
+        Paint ring = stroke(0xFFFFFFFF, 110, Math.max(2f, size * (i == DPAD ? 0.008f : 0.022f)), fade);
         switch (i) {
             case DPAD: {
-                float arm = size / 3f;
-                Path p = new Path();
-                p.moveTo(cx - arm / 2, cy - h);
-                p.lineTo(cx + arm / 2, cy - h);
-                p.lineTo(cx + arm / 2, cy - arm / 2);
-                p.lineTo(cx + h, cy - arm / 2);
-                p.lineTo(cx + h, cy + arm / 2);
-                p.lineTo(cx + arm / 2, cy + arm / 2);
-                p.lineTo(cx + arm / 2, cy + h);
-                p.lineTo(cx - arm / 2, cy + h);
-                p.lineTo(cx - arm / 2, cy + arm / 2);
-                p.lineTo(cx - h, cy + arm / 2);
-                p.lineTo(cx - h, cy - arm / 2);
-                p.lineTo(cx - arm / 2, cy - arm / 2);
-                p.close();
-                cv.drawPath(p, fill);
-                cv.drawPath(p, line);
+                float arm = size * 0.32f;
+                float gap = size * 0.035f;
+                float rad = arm * 0.28f;
+                Paint arrow = solid(0xFFFFFFFF, 190, fade);
+                for (int d = 0; d < 4; d++) {
+                    cv.save();
+                    cv.rotate(d * 90f, cx, cy);
+                    RectF r = new RectF(cx - arm / 2, cy - h, cx + arm / 2, cy - arm / 2 - gap + arm * 0.1f);
+                    cv.drawRoundRect(r, rad, rad, base);
+                    cv.drawRoundRect(r, rad, rad, ring);
+                    float ty = cy - h + size * 0.07f;
+                    Path a = new Path();
+                    a.moveTo(cx, ty);
+                    a.lineTo(cx + arm * 0.2f, ty + arm * 0.24f);
+                    a.lineTo(cx - arm * 0.2f, ty + arm * 0.24f);
+                    a.close();
+                    cv.drawPath(a, arrow);
+                    cv.restore();
+                }
                 break;
             }
             case STICK_L:
             case STICK_R: {
-                cv.drawCircle(cx, cy, h, fill);
-                cv.drawCircle(cx, cy, h, line);
-                cv.drawCircle(cx, cy, h * 0.42f, line);
-                text.setTextSize(size * 0.16f);
-                cv.drawText(i == STICK_L ? "L" : "R", cx, cy + size * 0.06f, text);
+                cv.drawCircle(cx, cy, h, base);
+                cv.drawCircle(cx, cy, h, ring);
+                cv.drawCircle(cx, cy, h * 0.45f, solid(0xFFFFFFFF, 90, fade));
                 break;
             }
             case CROSS:
             case CIRCLE:
             case SQUARE:
             case TRIANGLE: {
-                cv.drawCircle(cx, cy, h, fill);
-                cv.drawCircle(cx, cy, h, line);
-                float g = h * 0.42f;
-                Paint sym = new Paint(line);
-                sym.setStrokeWidth(Math.max(3f, size * 0.07f));
-                sym.setStyle(Paint.Style.STROKE);
-                sym.setStrokeCap(Paint.Cap.ROUND);
-                sym.setStrokeJoin(Paint.Join.ROUND);
+                cv.drawCircle(cx, cy, h, base);
+                cv.drawCircle(cx, cy, h, ring);
+                float g = h * 0.38f;
+                int color = i == CROSS ? 0xFF7FA8FF : i == CIRCLE ? 0xFFFF6B6B
+                        : i == SQUARE ? 0xFFF08CD8 : 0xFF4FE0B5;
+                Paint sym = stroke(color, 235, Math.max(3f, size * 0.065f), fade);
                 if (i == CROSS) {
                     cv.drawLine(cx - g, cy - g, cx + g, cy + g, sym);
                     cv.drawLine(cx - g, cy + g, cx + g, cy - g, sym);
                 } else if (i == CIRCLE) {
-                    cv.drawCircle(cx, cy, g, sym);
+                    cv.drawCircle(cx, cy, g * 1.1f, sym);
                 } else if (i == SQUARE) {
                     cv.drawRect(cx - g, cy - g, cx + g, cy + g, sym);
                 } else {
-                    Path t = new Path();
-                    t.moveTo(cx, cy - g * 1.1f);
-                    t.lineTo(cx + g * 1.05f, cy + g * 0.8f);
-                    t.lineTo(cx - g * 1.05f, cy + g * 0.8f);
-                    t.close();
-                    cv.drawPath(t, sym);
+                    Path tri = new Path();
+                    tri.moveTo(cx, cy - g * 1.2f);
+                    tri.lineTo(cx + g * 1.15f, cy + g * 0.8f);
+                    tri.lineTo(cx - g * 1.15f, cy + g * 0.8f);
+                    tri.close();
+                    cv.drawPath(tri, sym);
                 }
                 break;
             }
@@ -149,11 +168,11 @@ final class MsaLayout {
                 float w = size * (i >= START ? 1.5f : 1.3f);
                 float hh = size * 0.5f;
                 RectF r = new RectF(cx - w / 2, cy - hh / 2, cx + w / 2, cy + hh / 2);
-                float rad = hh * 0.35f;
-                cv.drawRoundRect(r, rad, rad, fill);
-                cv.drawRoundRect(r, rad, rad, line);
-                text.setTextSize(hh * 0.5f);
-                cv.drawText(NAMES[i].toUpperCase(Locale.US), cx, cy + hh * 0.18f, text);
+                cv.drawRoundRect(r, hh / 2, hh / 2, base);
+                cv.drawRoundRect(r, hh / 2, hh / 2, ring);
+                text.setTextSize(hh * 0.46f);
+                text.setAlpha(Math.round(220 * fade));
+                cv.drawText(NAMES[i].toUpperCase(Locale.US), cx, cy + hh * 0.17f, text);
                 break;
             }
         }
@@ -267,6 +286,7 @@ final class MsaLayout {
             cfg.append("overlay0_overlay = msa_ps2.png\n");
             cfg.append("overlay0_full_screen = true\n");
             cfg.append("overlay0_normalized = true\n");
+            cfg.append(String.format(Locale.US, "overlay0_aspect_ratio = %.5f\n", W / (float) H));
             cfg.append("overlay0_range_mod = 1.3\n");
             cfg.append("overlay0_alpha_mod = 2.0\n");
             cfg.append("overlay0_descs = ").append(n).append("\n");
