@@ -69,10 +69,8 @@ jobs:
           VERSION="$(tr -d '[:space:]' < VERSION)"
           mkdir -p out
           find ra/pkg/android/phoenix -name "*.apk" -path "*outputs*" | while read -r f; do
-            b="$(basename "$f" .apk)"
-            cp -v "$f" "out/Metal-Slug-Anthology-${VERSION}-${b#phoenix-}.apk"
+            cp -v "$f" "out/Metal Slug Anthology ${VERSION}.apk"
           done
-          cp BUILD_INFO.txt out/
           ls -lh out
           ls out/*.apk
 
