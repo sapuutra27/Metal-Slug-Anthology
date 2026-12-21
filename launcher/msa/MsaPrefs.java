@@ -17,6 +17,7 @@ final class MsaPrefs {
     static final String FPS_POS = "fps_pos";
     static final String CROP = "crop";
     static final String SHIFT = "shift";
+    static final String VIBRATE = "vibrate";
 
     static final String[] UPSCALE_VALUES = {"1x", "2x", "3x", "4x"};
     static final String[] UPSCALE_LABELS = {"1x (Native 480p)", "2x (HD 720p)", "3x (Full HD 1080p)", "4x (1440p)"};
@@ -75,7 +76,7 @@ final class MsaPrefs {
         SharedPreferences.Editor e = get(c).edit();
         for (String key : p.stringPropertyNames()) {
             String v = p.getProperty(key);
-            if (key.equals(SHOW_FPS)) e.putBoolean(key, Boolean.parseBoolean(v));
+            if (key.equals(SHOW_FPS) || key.equals(VIBRATE)) e.putBoolean(key, Boolean.parseBoolean(v));
             else if (key.equals(OPACITY)) e.putFloat(key, Float.parseFloat(v));
             else e.putString(key, v);
         }

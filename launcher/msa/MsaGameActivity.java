@@ -38,6 +38,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private int shift;
     private int opacity;
     private boolean live;
+    private boolean vibrate;
     private MsaAutoFit autoFit;
     private android.view.Surface surface;
     private View panel;
@@ -162,6 +163,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         fps = MsaVideo.fpsPosition(s);
         crop = MsaPrefs.indexOf(CROP_VALUES, s.getString(MsaPrefs.CROP, "auto"), 0);
         shift = MsaPrefs.indexOf(SHIFT_VALUES, s.getString(MsaPrefs.SHIFT, "0"), 4);
+        vibrate = s.getBoolean(MsaPrefs.VIBRATE, true);
         opacity = Math.max(0, Math.min(4, Math.round(s.getFloat(MsaPrefs.OPACITY, 0.8f) * 5f) - 1));
     }
 
@@ -171,6 +173,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
             java.util.Map<String, String> m = MsaVideo.frontend(this, MsaPrefs.ASPECT_VALUES[aspect], fps,
                     Float.parseFloat(OPACITY_VALUES[opacity]),
                     MsaVideo.parse(CROP_VALUES[crop], 0), Integer.parseInt(SHIFT_VALUES[shift]));
+            m.put("vibrate_on_keypress", String.valueOf(vibrate));
             m.put("armsx2_upscale", MsaPrefs.UPSCALE_VALUES[upscale]);
             m.put("armsx2_aspect_ratio", MsaPrefs.ASPECT_VALUES[aspect]);
             for (java.util.Map.Entry<String, String> e : m.entrySet()) nativeSet(e.getKey(), e.getValue());
@@ -440,6 +443,13 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
                 public void move(int d) {
                     opacity = wrap(opacity + d, OPACITY_VALUES.length);
                     keep(MsaPrefs.OPACITY, OPACITY_VALUES[opacity]);
+                }
+            });
+            row(list, "Getar tombol", vibrate ? "Aktif" : "Mati", new Step() {
+                @Override
+                public void move(int d) {
+                    vibrate = !vibrate;
+                    keep(MsaPrefs.VIBRATE, String.valueOf(vibrate));
                 }
             });
             button(list, "Atur posisi & ukuran", "controls");

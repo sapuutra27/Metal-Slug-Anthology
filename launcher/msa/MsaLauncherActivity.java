@@ -464,6 +464,7 @@ public class MsaLauncherActivity extends Activity {
             });
             op.addView(sb, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(8)));
             content.addView(op, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(8)));
+            toggleRow("Getar saat sentuh tombol", MsaPrefs.VIBRATE, true);
             valueRow("Reset posisi tombol", "Kembali ke bawaan", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -859,6 +860,7 @@ public class MsaLauncherActivity extends Activity {
             s.append(line(e.getKey(), e.getKey().equals("video_font_enable") ? "true" : e.getValue()));
         }
         s.append(line("video_font_size", "24"));
+        s.append(line("vibrate_on_keypress", String.valueOf(prefs.getBoolean(MsaPrefs.VIBRATE, true))));
         s.append(line("savestate_thumbnail_enable", "true"));
         String[] off = {"menu_enable_widgets", "menu_show_start_screen",
                 "bundle_assets_extract_enable", "history_list_enable", "content_runtime_log",

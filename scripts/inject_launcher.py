@@ -122,6 +122,8 @@ static void msa_apply_one(const char *k, const char *v)
       settings->floats.video_msg_pos_x = (float)atof(v);
    else if (!strcmp(k, "video_message_pos_y"))
       settings->floats.video_msg_pos_y = (float)atof(v);
+   else if (!strcmp(k, "vibrate_on_keypress"))
+      settings->bools.vibrate_on_keypress = on;
    else if (!strcmp(k, "msa_shader"))
    {
       video_driver_state_t *vs = video_state_get_ptr();
