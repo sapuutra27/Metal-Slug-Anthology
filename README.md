@@ -11,6 +11,9 @@ Isi repo hanya file tambahan. Source RetroArch (GPLv3) diambil dari https://gith
 ISO dan BIOS tidak boleh masuk repo. Keduanya dipilih lewat launcher.
 
 ## Fitur launcher
+- Tampilan gelap dengan tab Grafis, Kontrol, Sistem.
+- Folder `/storage/emulated/0/MetalSlugAnthology/` (data dan logs) dibuat otomatis.
+- Alur pertama kali: izin file, pilih ISO, pilih folder BIOS.
 - Tombol MAIN langsung membuka game, tanpa Load Core atau Load Content.
 - Pilih ISO dan folder BIOS lewat penjelajah file sendiri. BIOS disalin otomatis ke `<files>/system/pcsx2/bios`.
 - Resolusi 1x sampai 4x, tampilan layar (Stretch, 4:3, 16:9, Otomatis), renderer Vulkan atau OpenGL, FPS, fast boot.

@@ -1,7 +1,7 @@
 import pathlib
 import re
-import shutil
 import sys
+import xml.dom.minidom
 
 ra = pathlib.Path(sys.argv[1])
 repo = pathlib.Path(sys.argv[2])
@@ -54,7 +54,7 @@ for mf in manifests:
             return re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="sensorLandscape"', tag)
         return tag.replace("<activity", '<activity android:screenOrientation="sensorLandscape"', 1)
 
-    t, k = re.subn(r"<activity\b[^>]*RetroActivityFuture[^>]*>", fix_orientation, t, flags=re.S)
+    t, k = re.subn(r'<activity(?![\w-])[^>]*android:name="[^"]*RetroActivityFuture"[^>]*>', fix_orientation, t, flags=re.S)
     if k == 0:
         sys.exit("ERROR: RetroActivityFuture activity tag not found in " + str(mf))
 
@@ -92,5 +92,16 @@ for mf in manifests:
         if c == 0:
             sys.exit("ERROR: <manifest> tag not found")
 
+    try:
+        xml.dom.minidom.parseString(t.encode("utf-8"))
+    except Exception as e:
+        lines = t.splitlines()
+        print("ERROR: manifest hasil patch tidak valid:", e)
+        m = re.search(r"line (\d+)", str(e))
+        if m:
+            ln = int(m.group(1))
+            for i in range(max(0, ln - 4), min(len(lines), ln + 3)):
+                print("%4d| %s" % (i + 1, lines[i]))
+        sys.exit(1)
     mf.write_text(t, encoding="utf-8")
     print("manifest patched:", mf)

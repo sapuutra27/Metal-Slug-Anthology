@@ -40,18 +40,24 @@ import java.util.Locale;
 public class MsaLauncherActivity extends Activity {
     private static final String RETRO_ACTIVITY = "__RETRO_ACTIVITY__";
     private static final int REQ_STORAGE = 4101;
+    private static final int BG = 0xFF0B0B0C;
+    private static final int CARD = 0xFF17181A;
+    private static final int CHIP = 0xFF222427;
+    private static final int TXT = 0xFFF2F2F3;
+    private static final int SUB = 0xFF8D9096;
+    private static final int OK = 0xFF7BD88F;
     private static final int ORANGE = 0xFFE8761B;
-    private static final int BG = 0xFF12160E;
-    private static final int CARD = 0xFF1F2618;
 
     private SharedPreferences prefs;
-    private TextView permBanner;
-    private TextView isoValue;
-    private TextView biosValue;
-    private TextView resValue;
-    private TextView aspValue;
-    private TextView rndValue;
-    private Button playBtn;
+    private LinearLayout setupBox;
+    private TextView[] setupLines;
+    private Button stepBtn;
+    private LinearLayout tabBar;
+    private TextView[] tabs;
+    private ScrollView scroll;
+    private LinearLayout content;
+    private Button mainBtn;
+    private int tab;
     private volatile boolean busy;
 
     @Override
@@ -89,185 +95,153 @@ public class MsaLauncherActivity extends Activity {
         return t;
     }
 
-    private LinearLayout row(String title, TextView value, View.OnClickListener l) {
-        LinearLayout r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.VERTICAL);
-        r.setBackground(rounded(CARD, 12));
-        r.setPadding(dp(16), dp(12), dp(16), dp(12));
-        r.addView(text(title, 13, 0xFFB8C2A8, false));
-        value.setTextSize(16);
-        value.setTextColor(Color.WHITE);
-        value.setTypeface(Typeface.DEFAULT_BOLD);
-        r.addView(value);
-        r.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(10);
-        r.setLayoutParams(lp);
-        return r;
+    private LinearLayout.LayoutParams lp(int w, int h, int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+        p.topMargin = top;
+        return p;
+    }
+
+    private Button bigButton(String label, int fill, int fg) {
+        Button bt = new Button(this);
+        bt.setText(label);
+        bt.setAllCaps(false);
+        bt.setTextSize(17);
+        bt.setTypeface(Typeface.DEFAULT_BOLD);
+        bt.setTextColor(fg);
+        bt.setBackground(rounded(fill, 14));
+        bt.setStateListAnimator(null);
+        return bt;
     }
 
     private void buildUi() {
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(BG);
-        sv.setFillViewport(true);
-
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(36), dp(20), dp(28));
-        sv.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.setBackgroundColor(BG);
+        root.setFitsSystemWindows(true);
+        root.setPadding(dp(18), dp(14), dp(18), dp(16));
 
-        TextView title = text("METAL SLUG", 34, ORANGE, true);
-        title.setGravity(Gravity.CENTER);
+        TextView title = text("Metal Slug Anthology", 20, TXT, true);
         root.addView(title);
-        TextView sub = text("ANTHOLOGY", 20, Color.WHITE, true);
-        sub.setGravity(Gravity.CENTER);
-        sub.setLetterSpacing(0.3f);
+        TextView sub = text("PlayStation 2", 13, SUB, false);
         root.addView(sub);
 
-        permBanner = text("Izin akses semua file diperlukan. Ketuk di sini.", 14, 0xFF12160E, true);
-        permBanner.setBackground(rounded(0xFFFFC857, 10));
-        permBanner.setPadding(dp(14), dp(10), dp(14), dp(10));
-        permBanner.setGravity(Gravity.CENTER);
-        permBanner.setOnClickListener(new View.OnClickListener() {
+        setupBox = new LinearLayout(this);
+        setupBox.setOrientation(LinearLayout.VERTICAL);
+        setupBox.setBackground(rounded(CARD, 16));
+        setupBox.setPadding(dp(18), dp(16), dp(18), dp(16));
+        setupBox.addView(text("Persiapan awal", 18, TXT, true));
+        setupLines = new TextView[3];
+        for (int k = 0; k < 3; k++) {
+            setupLines[k] = text("", 15, SUB, false);
+            setupLines[k].setPadding(0, dp(12), 0, 0);
+            setupBox.addView(setupLines[k]);
+        }
+        stepBtn = bigButton("", TXT, BG);
+        stepBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                askStorage();
+                runSetupStep();
             }
         });
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        pl.topMargin = dp(20);
-        root.addView(permBanner, pl);
+        setupBox.addView(stepBtn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(54), dp(20)));
+        root.addView(setupBox, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(22)));
 
-        playBtn = new Button(this);
-        playBtn.setText("MAIN");
-        playBtn.setTextSize(22);
-        playBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        playBtn.setTextColor(0xFF12160E);
-        playBtn.setBackground(rounded(ORANGE, 16));
-        playBtn.setOnClickListener(new View.OnClickListener() {
+        tabBar = new LinearLayout(this);
+        tabBar.setOrientation(LinearLayout.HORIZONTAL);
+        tabs = new TextView[3];
+        String[] tn = {"Grafis", "Kontrol", "Sistem"};
+        for (int k = 0; k < 3; k++) {
+            final int idx = k;
+            TextView t = text(tn[k], 14, SUB, false);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(10), 0, dp(10));
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    tab = idx;
+                    refresh();
+                }
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (k > 0) p.leftMargin = dp(6);
+            tabBar.addView(t, p);
+            tabs[k] = t;
+        }
+        root.addView(tabBar, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(20)));
+
+        scroll = new ScrollView(this);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(content, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        sp.topMargin = dp(14);
+        root.addView(scroll, sp);
+
+        mainBtn = bigButton("MAIN", ORANGE, BG);
+        mainBtn.setTextSize(20);
+        mainBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 play();
             }
         });
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64));
-        bl.topMargin = dp(20);
-        root.addView(playBtn, bl);
+        root.addView(mainBtn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(60), dp(12)));
 
-        isoValue = new TextView(this);
-        root.addView(row("File game (ISO)", isoValue, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                pickIso();
-            }
-        }));
-
-        biosValue = new TextView(this);
-        root.addView(row("Folder BIOS", biosValue, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                pickBios();
-            }
-        }));
-
-        resValue = new TextView(this);
-        root.addView(row("Resolusi", resValue, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                choose("Resolusi", MsaPrefs.UPSCALE, MsaPrefs.UPSCALE_VALUES, MsaPrefs.UPSCALE_LABELS, 1);
-            }
-        }));
-
-        aspValue = new TextView(this);
-        root.addView(row("Tampilan layar", aspValue, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                choose("Tampilan layar", MsaPrefs.ASPECT, MsaPrefs.ASPECT_VALUES, MsaPrefs.ASPECT_LABELS, 0);
-            }
-        }));
-
-        rndValue = new TextView(this);
-        root.addView(row("Renderer grafis", rndValue, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                choose("Renderer grafis", MsaPrefs.RENDERER, MsaPrefs.RENDERER_VALUES, MsaPrefs.RENDERER_LABELS, 0);
-            }
-        }));
-
-        TextView ctl = new TextView(this);
-        ctl.setText("Geser, ubah ukuran, sembunyikan tombol");
-        root.addView(row("Atur tombol", ctl, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(MsaLauncherActivity.this, MsaControlsActivity.class));
-            }
-        }));
-
-        LinearLayout op = new LinearLayout(this);
-        op.setOrientation(LinearLayout.VERTICAL);
-        op.setBackground(rounded(CARD, 12));
-        op.setPadding(dp(16), dp(12), dp(16), dp(12));
-        op.addView(text("Transparansi tombol", 13, 0xFFB8C2A8, false));
-        SeekBar sb = new SeekBar(this);
-        sb.setMax(90);
-        sb.setProgress(Math.round(prefs.getFloat(MsaPrefs.OPACITY, 0.8f) * 100f) - 10);
-        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                if (fromUser) prefs.edit().putFloat(MsaPrefs.OPACITY, (p + 10) / 100f).apply();
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar s) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar s) {
-            }
-        });
-        op.addView(sb);
-        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ol.topMargin = dp(10);
-        root.addView(op, ol);
-
-        root.addView(toggle("Tampilkan FPS", MsaPrefs.SHOW_FPS, false));
-        root.addView(toggle("Lewati logo PS2 (fast boot)", MsaPrefs.FAST_BOOT, true));
-
-        TextView foot = text("ISO dan BIOS tidak disertakan di aplikasi ini.", 12, 0xFF7C876C, false);
-        foot.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fl.topMargin = dp(22);
-        root.addView(foot, fl);
-
-        setContentView(sv);
+        setContentView(root);
     }
 
-    private View toggle(String label, final String key, boolean def) {
-        LinearLayout r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setBackground(rounded(CARD, 12));
-        r.setPadding(dp(16), dp(8), dp(16), dp(8));
-        TextView t = text(label, 16, Color.WHITE, true);
-        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.HORIZONTAL);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setBackground(rounded(CARD, 12));
+        c.setPadding(dp(16), dp(14), dp(16), dp(14));
+        content.addView(c, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(8)));
+        return c;
+    }
+
+    private void valueRow(String label, String value, View.OnClickListener l) {
+        LinearLayout c = card();
+        TextView a = text(label, 15, TXT, true);
+        c.addView(a, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView v = text(value, 13, SUB, false);
+        v.setGravity(Gravity.END);
+        v.setMaxLines(1);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        c.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
+        if (l != null) {
+            c.addView(text("  \u203A", 18, SUB, false));
+            c.setOnClickListener(l);
+        }
+    }
+
+    private void toggleRow(String label, final String key, boolean def) {
+        LinearLayout c = card();
+        c.addView(text(label, 15, TXT, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Switch sw = new Switch(this);
         sw.setChecked(prefs.getBoolean(key, def));
         sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
-            public void onCheckedChanged(CompoundButton c, boolean on) {
+            public void onCheckedChanged(CompoundButton cb, boolean on) {
                 prefs.edit().putBoolean(key, on).apply();
             }
         });
-        r.addView(sw);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(10);
-        r.setLayoutParams(lp);
-        return r;
+        c.addView(sw);
+    }
+
+    private void chooseRow(final String label, final String key, final String[] values, final String[] labels, final int def) {
+        int cur = MsaPrefs.indexOf(values, prefs.getString(key, values[def]), def);
+        valueRow(label, labels[cur], new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                choose(label, key, values, labels, def);
+            }
+        });
     }
 
     private void choose(String title, final String key, final String[] values, final String[] labels, int def) {
         int cur = MsaPrefs.indexOf(values, prefs.getString(key, values[def]), def);
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle(title)
                 .setSingleChoiceItems(labels, cur, new DialogInterface.OnClickListener() {
                     @Override
@@ -279,6 +253,105 @@ public class MsaLauncherActivity extends Activity {
                 })
                 .setNegativeButton("Batal", null)
                 .show();
+    }
+
+    private void renderTab() {
+        content.removeAllViews();
+        for (int k = 0; k < 3; k++) {
+            boolean on = k == tab;
+            tabs[k].setBackground(rounded(on ? TXT : CHIP, 10));
+            tabs[k].setTextColor(on ? BG : SUB);
+            tabs[k].setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        }
+        if (tab == 0) {
+            chooseRow("Resolusi", MsaPrefs.UPSCALE, MsaPrefs.UPSCALE_VALUES, MsaPrefs.UPSCALE_LABELS, 1);
+            chooseRow("Tampilan", MsaPrefs.ASPECT, MsaPrefs.ASPECT_VALUES, MsaPrefs.ASPECT_LABELS, 0);
+            chooseRow("Renderer", MsaPrefs.RENDERER, MsaPrefs.RENDERER_VALUES, MsaPrefs.RENDERER_LABELS, 0);
+            toggleRow("Tampilkan FPS", MsaPrefs.SHOW_FPS, false);
+            toggleRow("Lewati logo PS2", MsaPrefs.FAST_BOOT, true);
+        } else if (tab == 1) {
+            valueRow("Atur tombol", "Geser dan ubah ukuran", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(MsaLauncherActivity.this, MsaControlsActivity.class));
+                }
+            });
+            LinearLayout op = new LinearLayout(this);
+            op.setOrientation(LinearLayout.VERTICAL);
+            op.setBackground(rounded(CARD, 12));
+            op.setPadding(dp(16), dp(14), dp(16), dp(10));
+            op.addView(text("Transparansi tombol", 15, TXT, true));
+            SeekBar sb = new SeekBar(this);
+            sb.setMax(90);
+            sb.setProgress(Math.max(0, Math.min(90, Math.round(prefs.getFloat(MsaPrefs.OPACITY, 0.8f) * 100f) - 10)));
+            sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                    if (fromUser) prefs.edit().putFloat(MsaPrefs.OPACITY, (p + 10) / 100f).apply();
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar s) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar s) {
+                }
+            });
+            op.addView(sb, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(8)));
+            content.addView(op, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(8)));
+            valueRow("Reset posisi tombol", "Kembali ke bawaan", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    prefs.edit().remove(MsaPrefs.LAYOUT).apply();
+                    Toast.makeText(MsaLauncherActivity.this, "Posisi tombol dikembalikan", Toast.LENGTH_SHORT).show();
+                }
+            });
+        } else {
+            String iso = prefs.getString(MsaPrefs.ISO, "");
+            valueRow("File game (ISO)", iso.isEmpty() ? "Belum dipilih" : new File(iso).getName(), new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pickIso();
+                }
+            });
+            int have = countFiles(new File(extDir(), "system/pcsx2/bios"));
+            valueRow("Folder BIOS", have > 0 ? "Terpasang (" + have + " file)" : "Belum ada", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pickBios();
+                }
+            });
+            valueRow("Lokasi data", baseDir().getAbsolutePath(), null);
+            valueRow("Lokasi log", new File(baseDir(), "logs").getAbsolutePath(), null);
+            String ver = "";
+            try {
+                ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (PackageManager.NameNotFoundException ignored) {
+            }
+            valueRow("Versi", ver, null);
+        }
+    }
+
+    private void refresh() {
+        ensureFolders();
+        int st = setupStep();
+        boolean ready = st >= 3;
+        setupBox.setVisibility(ready ? View.GONE : View.VISIBLE);
+        tabBar.setVisibility(ready ? View.VISIBLE : View.GONE);
+        scroll.setVisibility(ready ? View.VISIBLE : View.GONE);
+        mainBtn.setVisibility(ready ? View.VISIBLE : View.GONE);
+        if (!ready) {
+            String[] names = {"Izinkan akses file", "Pilih file game (ISO)", "Pilih folder BIOS"};
+            for (int k = 0; k < 3; k++) {
+                String mark = k < st ? "\u2713  " : (k == st ? "\u25B6  " : "\u25CB  ");
+                setupLines[k].setText(mark + (k + 1) + ". " + names[k]);
+                setupLines[k].setTextColor(k < st ? OK : (k == st ? TXT : SUB));
+            }
+            stepBtn.setText(st == 0 ? "Beri izin" : (st == 1 ? "Pilih ISO" : "Pilih folder BIOS"));
+        } else {
+            renderTab();
+        }
     }
 
     private boolean hasStorage() {
@@ -312,32 +385,58 @@ public class MsaLauncherActivity extends Activity {
         refresh();
     }
 
+    private File baseDir() {
+        return new File(Environment.getExternalStorageDirectory(), "MetalSlugAnthology");
+    }
+
     private File extDir() {
+        if (hasStorage()) return new File(baseDir(), "data");
         File d = getExternalFilesDir(null);
         return d != null ? d : getFilesDir();
     }
 
-    private void refresh() {
-        permBanner.setVisibility(hasStorage() ? View.GONE : View.VISIBLE);
+    private File logDir() {
+        if (hasStorage()) return new File(baseDir(), "logs");
+        File d = getExternalFilesDir(null);
+        return new File(d != null ? d : getFilesDir(), "logs");
+    }
+
+    private void ensureFolders() {
+        if (!hasStorage()) return;
+        new File(baseDir(), "data").mkdirs();
+        logDir().mkdirs();
+    }
+
+    private void log(String msg) {
+        try {
+            File dir = logDir();
+            if (!dir.exists() && !dir.mkdirs()) return;
+            java.io.FileWriter w = new java.io.FileWriter(new File(dir, "launcher.log"), true);
+            try {
+                w.write(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new java.util.Date()) + "  " + msg + "\n");
+            } finally {
+                w.close();
+            }
+        } catch (java.io.IOException ignored) {
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private int setupStep() {
+        if (!hasStorage()) return 0;
         String iso = prefs.getString(MsaPrefs.ISO, "");
-        if (iso.isEmpty()) {
-            isoValue.setText("Belum dipilih");
-        } else {
-            File f = new File(iso);
-            isoValue.setText(f.exists() ? f.getName() : "Tidak ditemukan: " + f.getName());
-        }
+        if (iso.isEmpty() || !new File(iso).isFile()) return 1;
+        boolean haveBios = countFiles(new File(extDir(), "system/pcsx2/bios")) > 0;
         String bios = prefs.getString(MsaPrefs.BIOS_DIR, "");
-        int have = countFiles(new File(extDir(), "system/pcsx2/bios"));
-        if (have > 0) {
-            biosValue.setText("Terpasang (" + have + " file)");
-        } else if (!bios.isEmpty()) {
-            biosValue.setText("Akan disalin dari " + new File(bios).getName());
-        } else {
-            biosValue.setText("Belum dipilih");
-        }
-        resValue.setText(MsaPrefs.UPSCALE_LABELS[MsaPrefs.indexOf(MsaPrefs.UPSCALE_VALUES, prefs.getString(MsaPrefs.UPSCALE, "2x"), 1)]);
-        aspValue.setText(MsaPrefs.ASPECT_LABELS[MsaPrefs.indexOf(MsaPrefs.ASPECT_VALUES, prefs.getString(MsaPrefs.ASPECT, "Stretch"), 0)]);
-        rndValue.setText(MsaPrefs.RENDERER_LABELS[MsaPrefs.indexOf(MsaPrefs.RENDERER_VALUES, prefs.getString(MsaPrefs.RENDERER, "Vulkan"), 0)]);
+        if (!haveBios && (bios.isEmpty() || !new File(bios).isDirectory())) return 2;
+        return 3;
+    }
+
+    private void runSetupStep() {
+        int st = setupStep();
+        if (st == 0) askStorage();
+        else if (st == 1) pickIso();
+        else if (st == 2) pickBios();
     }
 
     private static int countFiles(File d) {
@@ -386,28 +485,30 @@ public class MsaLauncherActivity extends Activity {
             return;
         }
         final String iso = prefs.getString(MsaPrefs.ISO, "");
+        log("MAIN ditekan. ISO=" + iso);
         if (iso.isEmpty() || !new File(iso).isFile()) {
             Toast.makeText(this, "Pilih file ISO dulu", Toast.LENGTH_LONG).show();
             pickIso();
             return;
         }
         busy = true;
-        playBtn.setEnabled(false);
-        playBtn.setText("MENYIAPKAN...");
+        mainBtn.setEnabled(false);
+        mainBtn.setText("Menyiapkan...");
         final Context app = getApplicationContext();
         new Thread(new Runnable() {
             @Override
             public void run() {
                 final String err = prepare(app, iso);
+                log(err == null ? "Persiapan selesai" : "Persiapan GAGAL: " + err);
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         busy = false;
-                        playBtn.setEnabled(true);
-                        playBtn.setText("MAIN");
+                        mainBtn.setEnabled(true);
+                        mainBtn.setText("MAIN");
                         refresh();
                         if (err != null) {
-                            new AlertDialog.Builder(MsaLauncherActivity.this)
+                            new AlertDialog.Builder(MsaLauncherActivity.this, android.R.style.Theme_Material_Dialog_Alert)
                                     .setTitle("Gagal menyiapkan game")
                                     .setMessage(err)
                                     .setPositiveButton("OK", null)
@@ -437,6 +538,7 @@ public class MsaLauncherActivity extends Activity {
     private String prepare(Context c, String iso) {
         String core = coreName();
         if (core == null) return "Core PS2 tidak ditemukan di dalam aplikasi.";
+        log("Core: " + core);
         File coreDir = new File(getApplicationInfo().dataDir, "cores");
         File coreFile = new File(coreDir, core);
         if (!coreFile.isFile() || coreFile.length() < 1024) {
@@ -470,6 +572,7 @@ public class MsaLauncherActivity extends Activity {
                 }
             }
         }
+        log("BIOS tujuan: " + biosDst + " (" + countFiles(biosDst) + " file)");
         if (countFiles(biosDst) == 0) {
             return "BIOS belum ada. Pilih folder BIOS lalu tekan MAIN lagi.\nTujuan: " + biosDst;
         }
@@ -507,6 +610,10 @@ public class MsaLauncherActivity extends Activity {
                         + "video_scale_integer = \"false\"\n"
                         + "video_allow_rotate = \"true\"\n"
                         + "config_save_on_exit = \"false\"\n"
+                        + "log_verbosity = \"true\"\n"
+                        + "log_to_file = \"true\"\n"
+                        + "log_to_file_timestamp = \"true\"\n"
+                        + "log_dir = \"%s\"\n"
                         + "pause_nonactive = \"true\"\n"
                         + "menu_show_load_core = \"false\"\n"
                         + "menu_show_load_content = \"false\"\n",
@@ -515,7 +622,8 @@ public class MsaLauncherActivity extends Activity {
                 new File(ext, "states").getAbsolutePath(),
                 new File(ext, "msa-core-options.cfg").getAbsolutePath(),
                 new File(ovDir, "msa_ps2.cfg").getAbsolutePath(),
-                prefs.getFloat(MsaPrefs.OPACITY, 0.8f));
+                prefs.getFloat(MsaPrefs.OPACITY, 0.8f),
+                logDir().getAbsolutePath());
         if (!writeText(new File(ext, "msa_retroarch.cfg"), cfg)) return "Gagal menulis konfigurasi.";
         return null;
     }

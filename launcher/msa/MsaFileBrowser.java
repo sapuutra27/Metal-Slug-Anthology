@@ -78,7 +78,7 @@ final class MsaFileBrowser {
             }
         });
 
-        AlertDialog.Builder b = new AlertDialog.Builder(ctx);
+        AlertDialog.Builder b = new AlertDialog.Builder(ctx, android.R.style.Theme_Material_Dialog_Alert);
         b.setTitle(pickFolder ? "Pilih folder" : "Pilih file");
         b.setView(lv);
         b.setNegativeButton("Batal", null);
