@@ -98,4 +98,9 @@ else
   echo "branding/ic_launcher.png not found, keeping default icon"
 fi
 
+echo "== inject native launcher =="
+python3 "$REPO_DIR/scripts/inject_launcher.py" "$RA_DIR" "$REPO_DIR"
+echo "== MainMenuActivity.startRetroActivity (reference) =="
+grep -rn --include=MainMenuActivity.java -A28 "void startRetroActivity" "$RA_DIR/pkg/android" | head -60 || true
+
 echo "apply.sh done"
