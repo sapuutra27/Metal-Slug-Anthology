@@ -29,6 +29,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private static final String[] CROP_LABELS = {"Otomatis", "Mati", "5%", "10%", "15%", "20%", "25%"};
 
     private int upscale;
+    private boolean ps2;
     private int aspect;
     private int renderer;
     private int fps;
@@ -165,6 +166,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
 
     private void loadSettings() {
         SharedPreferences s = MsaPrefs.get(this);
+        ps2 = MsaPrefs.ENGINE_PS2.equals(s.getString(MsaPrefs.ENGINE, ""));
         upscale = MsaPrefs.indexOf(MsaPrefs.UPSCALE_VALUES, s.getString(MsaPrefs.UPSCALE, "2x"), 1);
         aspect = MsaPrefs.indexOf(MsaPrefs.ASPECT_VALUES, s.getString(MsaPrefs.ASPECT, "Stretch"), 0);
         renderer = MsaPrefs.indexOf(MsaPrefs.RENDERER_VALUES, s.getString(MsaPrefs.RENDERER, "Vulkan"), 0);
@@ -180,8 +182,10 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
             java.util.Map<String, String> m = MsaVideo.frontend(this, MsaPrefs.ASPECT_VALUES[aspect], fps,
                     Float.parseFloat(OPACITY_VALUES[opacity]));
             m.put("vibrate_on_keypress", String.valueOf(vibrate));
-            m.put("armsx2_upscale", MsaPrefs.UPSCALE_VALUES[upscale]);
-            m.put("armsx2_aspect_ratio", MsaPrefs.ASPECT_VALUES[aspect]);
+            if (ps2) {
+                m.put("armsx2_upscale", MsaPrefs.UPSCALE_VALUES[upscale]);
+                m.put("armsx2_aspect_ratio", MsaPrefs.ASPECT_VALUES[aspect]);
+            }
             for (java.util.Map.Entry<String, String> e : m.entrySet()) nativeSet(e.getKey(), e.getValue());
             updateAutoFit();
         } catch (UnsatisfiedLinkError e) {
@@ -436,7 +440,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         }
         list.addView(bar);
         if (tab == 0) {
-            row(list, "Resolusi", MsaPrefs.UPSCALE_VALUES[upscale], new Step() {
+            if (ps2) row(list, "Resolusi", MsaPrefs.UPSCALE_VALUES[upscale], new Step() {
                 @Override
                 public void move(int d) {
                     upscale = wrap(upscale + d, MsaPrefs.UPSCALE_VALUES.length);
@@ -451,7 +455,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
                     applyShader();
                 }
             });
-            row(list, "Anti aliasing", fxaa ? "Aktif" : "Mati", new Step() {
+            if (ps2) row(list, "Anti aliasing", fxaa ? "Aktif" : "Mati", new Step() {
                 @Override
                 public void move(int d) {
                     fxaa = !fxaa;
@@ -514,7 +518,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
             state(list, "Simpan sekarang", "save");
             state(list, "Muat save", "load");
         } else {
-            list.addView(label("Android port: TwentySeven\nDiscord: discord.gg/3guzzRax\nYouTube: @saputraa_duatuju\n\nRetroArch: tim libretro\nCore PS2: ARMSX2\nGame: SNK Playmore", 13, 0xFFDDDDDD), gap());
+            list.addView(label("Android port: TwentySeven\nDiscord: discord.gg/3guzzRax\nYouTube: @saputraa_duatuju\n\nRetroArch: tim libretro\nCore: " + (ps2 ? "ARMSX2 (PS2)" : "FinalBurn Neo") + "\nGame: SNK Playmore", 13, 0xFFDDDDDD), gap());
             button(list, "Menu utama", "home");
             button(list, "Keluar game", "exit");
         }

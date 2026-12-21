@@ -1,6 +1,6 @@
 # Metal Slug Anthology (Android)
 
-Launcher for one PS2 game: RetroArch `v1.22.2` + ARMSX2 core. Owner: TwentySeven. Talk in Indonesian.
+Launcher for Metal Slug: RetroArch `v1.22.2` with two selectable engines, chosen on first start (pref `engine`, changeable in Sistem tab): FinalBurn Neo (`fbneo`, Neo Geo ROM zips, core downloaded in CI) and ARMSX2 (`ps2`, ISO + PS2 BIOS, `core/armsx2_libretro_android.so` committed in the repo). The PS2 engine stays until FBNeo is tested fully, then it is removed. Owner: TwentySeven. Talk in Indonesian.
 
 ## Layout
 - `launcher/msa/` Java sources, injected into RetroArch at build time
@@ -56,3 +56,13 @@ Launcher for one PS2 game: RetroArch `v1.22.2` + ARMSX2 core. Owner: TwentySeven
 - 2026-12-21: task 7. Launcher locked to `sensorLandscape` and `buildUi` rearranged into two columns. Not compiled or tested.
 - 2026-12-21: task 8. Removed `SHIFT` from `MsaPrefs`, `MsaVideo.frontend`, `MsaLauncherActivity` and `MsaGameActivity`; an old saved `shift` pref is ignored. Not compiled or tested.
 - 2026-12-21: task 9. Likely cause: negative custom viewport fails on Vulkan. Crop now remaps texture Y in the generated shader (`applyShader`, shared with sharpness); viewport stays full screen. `MsaAutoFit` reports offset and span. The shader is reapplied after the surface is recreated. GLSL y direction is unverified (auto mode flips it if wrong). Not compiled or tested.
+- 2026-12-21: dual engine (0.4.1). Both cores are bundled in the APK; first start asks which engine to use. Setup steps: engine, storage, then ROM (fbneo) or ISO and BIOS folder (ps2). Prefs: `engine`, `rom` (old `.zip` in `iso` is still read as ROM). PS2-only rows (Resolusi, Lewati logo PS2, Anti aliasing) and `armsx2_*` live options only show for `ps2`; `video_driver` is only written for `fbneo`. CI keeps `armsx2_libretro_android.so` and only replaces the FBNeo core. Not compiled or tested.
+- 2026-12-21: FBNeo step 1. Core switched to FinalBurn Neo, setup now asks for a Neo Geo ROM zip with `neogeo.zip` beside it, `video_driver` follows the Renderer setting, PS2-only options removed, version 0.4.0. Not compiled or tested.
+
+## FBNeo plan (one step at a time)
+1. [done, untested] Build with FinalBurn Neo and run Metal Slug 1.
+1b. [done, untested] Keep both engines, choose on first start.
+2. ROM folder selection.
+3. Game menu: Metal Slug 1, 2, X, 3, 4, 5.
+4. When FBNeo is confirmed smooth: remove the PS2 engine and its leftovers, recheck overlay, vibration and crop.
+5. Metal Slug 6 (Flycast), optional.

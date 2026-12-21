@@ -6,6 +6,10 @@ import android.content.SharedPreferences;
 final class MsaPrefs {
     static final String FILE = "msa_prefs";
     static final String ISO = "iso";
+    static final String ROM = "rom";
+    static final String ENGINE = "engine";
+    static final String ENGINE_FB = "fbneo";
+    static final String ENGINE_PS2 = "ps2";
     static final String BIOS_DIR = "bios_dir";
     static final String UPSCALE = "upscale";
     static final String ASPECT = "aspect";
