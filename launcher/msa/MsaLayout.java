@@ -225,6 +225,27 @@ final class MsaLayout {
         return "overlay0_desc" + n + "_" + key + " = " + value + "\n";
     }
 
+    private static void writeButton(File dir, int i, float size, Paint fill, Paint line, Paint text) throws IOException {
+        float w = i == DPAD || i <= TRIANGLE ? size : size * (i >= START ? 1.5f : 1.3f);
+        float h = i == DPAD || i <= TRIANGLE ? size : size * 0.5f;
+        int bw = Math.max(1, Math.round(w));
+        int bh = Math.max(1, Math.round(h));
+        Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+        try {
+            Canvas c = new Canvas(b);
+            c.scale(0.95f, 0.95f, bw / 2f, bh / 2f);
+            draw(c, i, bw / 2f, bh / 2f, size, fill, line, text);
+            FileOutputStream o = new FileOutputStream(new File(dir, "btn_" + i + ".png"));
+            try {
+                b.compress(Bitmap.CompressFormat.PNG, 100, o);
+            } finally {
+                o.close();
+            }
+        } finally {
+            b.recycle();
+        }
+    }
+
     boolean writeOverlay(File dir, int screenW, int screenH) {
         int W = Math.max(screenW, screenH);
         int H = Math.min(screenW, screenH);
@@ -244,7 +265,12 @@ final class MsaLayout {
                 float size = s[i] * H;
                 float cx = x[i] * W;
                 float cy = y[i] * H;
-                draw(cv, i, cx, cy, size, fill, line, i == STICK_L || i == STICK_R ? null : text);
+                if (i == STICK_L || i == STICK_R || i == MENU) {
+                    draw(cv, i, cx, cy, size, fill, line, i == MENU ? text : null);
+                } else {
+                    writeButton(dir, i, size, fill, line, text);
+                    d.append(extra(n, "overlay", "btn_" + i + ".png"));
+                }
                 float nx = x[i];
                 float ny = y[i];
                 float hw = (size / 2f) / W;

@@ -168,6 +168,43 @@ static void msa_apply(void)
         loop.write_text(c, encoding="utf-8", errors="surrogateescape")
         print("runloop.c patched")
 
+anim = r'''if (     desc->image.width
+             && desc->image.height
+             && ol->iface->vertex_geom
+             && desc->type != OVERLAY_TYPE_ANALOG_LEFT
+             && desc->type != OVERLAY_TYPE_ANALOG_RIGHT)
+      {
+         float msa_s = desc->touch_mask ? 0.86f : 1.0f;
+         ol->iface->vertex_geom(ol->iface_data, desc->image_index,
+               desc->mod_x + desc->mod_w * (1.0f - msa_s) * 0.5f,
+               desc->mod_y + desc->mod_h * (1.0f - msa_s) * 0.5f,
+               desc->mod_w * msa_s,
+               desc->mod_h * msa_s);
+      }
+
+      '''
+done = False
+for f in (ra / "input" / "input_driver.c", ra / "input" / "input_overlay.c"):
+    if not f.is_file():
+        continue
+    c = f.read_text(encoding="utf-8", errors="surrogateescape")
+    if "msa_s" in c:
+        done = True
+        break
+    head = re.search(r"^(?:static\s+)?void\s+input_overlay_post_poll\s*\([^;{]*\)\s*\{", c, re.M)
+    if not head:
+        continue
+    close = re.compile(r"^\}", re.M).search(c, head.end())
+    call = re.compile(r"input_overlay_update_desc_geom\s*\(\s*ol\s*,\s*desc\s*\)\s*;").search(c, head.end(), close.start())
+    if not call:
+        continue
+    f.write_text(c[:call.start()] + anim + c[call.start():], encoding="utf-8", errors="surrogateescape")
+    print("button animation patched:", f.name)
+    done = True
+    break
+if not done:
+    sys.exit("ERROR: input_overlay_post_poll tidak cocok, animasi tombol gagal dipasang")
+
 n = 0
 for j in sorted((repo / "launcher" / "msa").glob("*.java")):
     text = j.read_text(encoding="utf-8").replace("__RETRO_ACTIVITY__", retro_cls)
