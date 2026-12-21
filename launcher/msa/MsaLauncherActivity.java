@@ -25,6 +25,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CompoundButton;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -65,6 +66,13 @@ public class MsaLauncherActivity extends Activity {
     private Button mainBtn;
     private int tab;
     private volatile boolean busy;
+    private View menuRoot;
+    private View splash;
+    private int shown;
+    private boolean menuWanted;
+    private boolean launched;
+    private boolean inSetup;
+    private boolean acted;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -75,25 +83,95 @@ public class MsaLauncherActivity extends Activity {
         }
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         prefs = MsaPrefs.get(this);
-        buildUi();
-        refresh();
+        if (b != null) {
+            launched = b.getBoolean("launched");
+            menuWanted = b.getBoolean("menu");
+        }
+        inSetup = setupStep() < 3;
+        if (inSetup || menuWanted) showMenu();
+        else showSplash();
+        String action = getIntent().getStringExtra(EXTRA_ACTION);
+        if (action != null && b == null) {
+            getIntent().removeExtra(EXTRA_ACTION);
+            acted = true;
+            handleAction(action);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean("launched", launched);
+        out.putBoolean("menu", menuWanted);
     }
 
     @Override
     protected void onPostCreate(Bundle b) {
         super.onPostCreate(b);
-        if (b == null && getIntent().getStringExtra(EXTRA_ACTION) == null && setupStep() >= 3) playLater();
+        if (isFinishing() || prefs == null || acted) return;
+        if (!inSetup && !menuWanted && !launched && !busy) playLater();
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         String action = intent.getStringExtra(EXTRA_ACTION);
         if (action == null) return;
+        intent.removeExtra(EXTRA_ACTION);
+        handleAction(action);
+    }
+
+    private void handleAction(String action) {
         MsaPrefs.mergeFromGame(this);
-        if (action.equals("exit")) finishAffinity();
-        else if (action.equals("restart")) playLater();
-        else if (action.equals("controls")) startActivityForResult(new Intent(this, MsaControlsActivity.class), REQ_CONTROLS);
+        launched = false;
+        if (action.equals("exit")) {
+            finishAffinity();
+        } else if (action.equals("restart")) {
+            showSplash();
+            playLater();
+        } else if (action.equals("controls")) {
+            showSplash();
+            startActivityForResult(new Intent(this, MsaControlsActivity.class), REQ_CONTROLS);
+        } else if (action.equals("home")) {
+            menuWanted = true;
+            showMenu();
+        }
+    }
+
+    private void showSplash() {
+        if (splash == null) {
+            FrameLayout f = new FrameLayout(this);
+            f.setBackgroundColor(BG);
+            Bitmap art = loadLogo();
+            if (art != null) {
+                ImageView iv = new ImageView(this);
+                iv.setImageBitmap(art);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                f.addView(iv, new FrameLayout.LayoutParams(dp(280), dp(170), Gravity.CENTER));
+            }
+            splash = f;
+        }
+        if (shown != 1) {
+            setContentView(splash);
+            shown = 1;
+        }
+    }
+
+    private void showMenu() {
+        if (menuRoot == null) buildUi();
+        if (shown != 2) {
+            setContentView(menuRoot);
+            shown = 2;
+        }
+        refresh();
+    }
+
+    private void maybeStart() {
+        if (inSetup && !busy && prefs != null && setupStep() >= 3) {
+            inSetup = false;
+            play();
+        }
     }
 
     @Override
@@ -110,7 +188,7 @@ public class MsaLauncherActivity extends Activity {
                 if (p.processName.endsWith(":game")) android.os.Process.killProcess(p.pid);
             }
         }
-        mainBtn.postDelayed(new Runnable() {
+        getWindow().getDecorView().postDelayed(new Runnable() {
             @Override
             public void run() {
                 play();
@@ -121,8 +199,14 @@ public class MsaLauncherActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (prefs == null) return;
         MsaPrefs.mergeFromGame(this);
+        if (launched && !menuWanted) {
+            finishAffinity();
+            return;
+        }
         refresh();
+        maybeStart();
     }
 
     private int dp(int v) {
@@ -252,7 +336,7 @@ public class MsaLauncherActivity extends Activity {
         });
         root.addView(mainBtn, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(60), dp(12)));
 
-        setContentView(root);
+        menuRoot = root;
     }
 
     private Bitmap loadLogo() {
@@ -413,6 +497,7 @@ public class MsaLauncherActivity extends Activity {
     }
 
     private void refresh() {
+        if (menuRoot == null || shown != 2) return;
         ensureFolders();
         int st = setupStep();
         boolean ready = st >= 3;
@@ -467,6 +552,7 @@ public class MsaLauncherActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         refresh();
+        maybeStart();
     }
 
     private File baseDir() {
@@ -543,6 +629,7 @@ public class MsaLauncherActivity extends Activity {
             public void onPicked(File f) {
                 prefs.edit().putString(MsaPrefs.ISO, f.getAbsolutePath()).apply();
                 refresh();
+                maybeStart();
             }
         }).show(prefs.getString(MsaPrefs.ISO, ""));
     }
@@ -557,7 +644,7 @@ public class MsaLauncherActivity extends Activity {
             public void onPicked(File f) {
                 prefs.edit().putString(MsaPrefs.BIOS_DIR, f.getAbsolutePath()).apply();
                 refresh();
-                Toast.makeText(MsaLauncherActivity.this, "BIOS akan disalin saat tombol MAIN ditekan", Toast.LENGTH_SHORT).show();
+                maybeStart();
             }
         }).show(prefs.getString(MsaPrefs.BIOS_DIR, ""));
     }
@@ -565,6 +652,8 @@ public class MsaLauncherActivity extends Activity {
     private void play() {
         if (busy) return;
         if (!hasStorage()) {
+            menuWanted = true;
+            showMenu();
             askStorage();
             return;
         }
@@ -572,13 +661,17 @@ public class MsaLauncherActivity extends Activity {
         if (MsaPrefs.logFile().length() > 2L * 1024 * 1024) MsaPrefs.logFile().delete();
         log("MAIN ditekan. ISO=" + iso);
         if (iso.isEmpty() || !new File(iso).isFile()) {
+            menuWanted = true;
+            showMenu();
             Toast.makeText(this, "Pilih file ISO dulu", Toast.LENGTH_LONG).show();
             pickIso();
             return;
         }
         busy = true;
-        mainBtn.setEnabled(false);
-        mainBtn.setText("Menyiapkan...");
+        if (mainBtn != null) {
+            mainBtn.setEnabled(false);
+            mainBtn.setText("Menyiapkan...");
+        }
         final Context app = getApplicationContext();
         new Thread(new Runnable() {
             @Override
@@ -589,10 +682,13 @@ public class MsaLauncherActivity extends Activity {
                     @Override
                     public void run() {
                         busy = false;
-                        mainBtn.setEnabled(true);
-                        mainBtn.setText("MAIN");
-                        refresh();
+                        if (mainBtn != null) {
+                            mainBtn.setEnabled(true);
+                            mainBtn.setText("MAIN");
+                        }
                         if (err != null) {
+                            menuWanted = true;
+                            showMenu();
                             new AlertDialog.Builder(MsaLauncherActivity.this, android.R.style.Theme_Material_Dialog_Alert)
                                     .setTitle("Gagal menyiapkan game")
                                     .setMessage(err)
@@ -813,7 +909,12 @@ public class MsaLauncherActivity extends Activity {
         i.putExtra("EXTERNAL", ext.getAbsolutePath());
         try {
             startActivity(i);
+            launched = true;
+            menuWanted = false;
+            inSetup = false;
         } catch (RuntimeException e) {
+            menuWanted = true;
+            showMenu();
             Toast.makeText(this, "Gagal membuka game: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
