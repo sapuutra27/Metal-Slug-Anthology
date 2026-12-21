@@ -11,30 +11,49 @@ import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import java.io.File;
-import java.util.ArrayList;
-import java.util.List;
 
 public class MsaGameActivity extends __RETRO_ACTIVITY__ {
+    private static final String[] OPACITY_VALUES = {"0.2", "0.4", "0.6", "0.8", "1.0"};
     private static final String[] OPACITY_LABELS = {"20%", "40%", "60%", "80%", "100%"};
-    private static final float[] OPACITY_VALUES = {0.2f, 0.4f, 0.6f, 0.8f, 1.0f};
+    private static final String[] FPS_VALUES = {"0", "1", "2", "3", "4"};
+    private static final String[] FPS_LABELS = {"Mati", "Kiri atas", "Kanan atas", "Kiri bawah", "Kanan bawah"};
+    private static final String[] CROP_VALUES = {"0", "5", "10", "15", "20", "25"};
+    private static final String[] CROP_LABELS = {"Mati", "5%", "10%", "15%", "20%", "25%"};
+    private static final String[] SHIFT_VALUES = {"-10", "-7", "-5", "-3", "0", "3", "5", "7", "10"};
+    private static final String[] SHIFT_LABELS = {"-10%", "-7%", "-5%", "-3%", "0", "+3%", "+5%", "+7%", "+10%"};
 
-    private final Bundle pending = new Bundle();
+    private int upscale;
+    private int aspect;
+    private int renderer;
+    private int fps;
+    private int crop;
+    private int shift;
+    private int opacity;
+    private boolean live;
+    private View panel;
     private Process logcat;
     private View menuKey;
-    private AlertDialog menu;
 
     @Override
     public void onCreate(Bundle b) {
         startLog();
+        loadSettings();
+        loadNative();
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams a = getWindow().getAttributes();
             a.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(a);
         }
         super.onCreate(b);
+        push();
     }
 
     @Override
@@ -45,6 +64,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
 
     @Override
     public void onDestroy() {
+        closePanel();
         removeMenuKey();
         super.onDestroy();
         if (logcat != null) logcat.destroy();
@@ -106,112 +126,220 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         menuKey = null;
     }
 
-    private AlertDialog.Builder builder(String title) {
-        return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle(title);
+    private static native void nativeSet(String key, String value);
+
+    private void loadNative() {
+        try {
+            android.content.pm.ActivityInfo info = getPackageManager().getActivityInfo(
+                    getComponentName(), android.content.pm.PackageManager.GET_META_DATA);
+            String name = info.metaData == null ? null : info.metaData.getString("android.app.lib_name");
+            System.loadLibrary(name == null ? "retroarch-activity" : name);
+            live = true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            Log.w("MSA", "info activity tidak ada: " + e.getMessage());
+        } catch (UnsatisfiedLinkError e) {
+            Log.w("MSA", "native tidak bisa dimuat: " + e.getMessage());
+        }
     }
 
-    private String value(String key, String def) {
-        return pending.containsKey(key) ? pending.getString(key) : MsaPrefs.get(this).getString(key, def);
-    }
-
-    private boolean fps() {
-        return pending.containsKey(MsaPrefs.SHOW_FPS) ? pending.getBoolean(MsaPrefs.SHOW_FPS)
-                : MsaPrefs.get(this).getBoolean(MsaPrefs.SHOW_FPS, false);
-    }
-
-    private float opacity() {
+    private void loadSettings() {
         SharedPreferences s = MsaPrefs.get(this);
-        return pending.containsKey(MsaPrefs.OPACITY) ? pending.getFloat(MsaPrefs.OPACITY) : s.getFloat(MsaPrefs.OPACITY, 0.8f);
+        upscale = MsaPrefs.indexOf(MsaPrefs.UPSCALE_VALUES, s.getString(MsaPrefs.UPSCALE, "2x"), 1);
+        aspect = MsaPrefs.indexOf(MsaPrefs.ASPECT_VALUES, s.getString(MsaPrefs.ASPECT, "Stretch"), 0);
+        renderer = MsaPrefs.indexOf(MsaPrefs.RENDERER_VALUES, s.getString(MsaPrefs.RENDERER, "Vulkan"), 0);
+        fps = MsaVideo.fpsPosition(s);
+        crop = MsaPrefs.indexOf(CROP_VALUES, s.getString(MsaPrefs.CROP, "0"), 0);
+        shift = MsaPrefs.indexOf(SHIFT_VALUES, s.getString(MsaPrefs.SHIFT, "0"), 4);
+        opacity = Math.max(0, Math.min(4, Math.round(s.getFloat(MsaPrefs.OPACITY, 0.8f) * 5f) - 1));
+    }
+
+    private void push() {
+        if (!live) return;
+        try {
+            java.util.Map<String, String> m = MsaVideo.frontend(this, MsaPrefs.ASPECT_VALUES[aspect], fps,
+                    Float.parseFloat(OPACITY_VALUES[opacity]),
+                    Integer.parseInt(CROP_VALUES[crop]), Integer.parseInt(SHIFT_VALUES[shift]));
+            m.put("armsx2_upscale", MsaPrefs.UPSCALE_VALUES[upscale]);
+            m.put("armsx2_aspect_ratio", MsaPrefs.ASPECT_VALUES[aspect]);
+            for (java.util.Map.Entry<String, String> e : m.entrySet()) nativeSet(e.getKey(), e.getValue());
+        } catch (UnsatisfiedLinkError e) {
+            live = false;
+            Log.w("MSA", "ubah langsung tidak tersedia: " + e.getMessage());
+        }
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private TextView label(String s, int sp, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(dp(8), dp(8), dp(8), dp(8));
+        return t;
     }
 
     private void showMenu() {
-        if (isFinishing() || (menu != null && menu.isShowing())) return;
-        final List<String> items = new ArrayList<String>();
-        final List<Runnable> actions = new ArrayList<Runnable>();
-        items.add("Lanjutkan");
-        actions.add(new Runnable() {
+        if (isFinishing() || panel != null) return;
+        View decor = getWindow().getDecorView();
+        if (decor.getWindowToken() == null) return;
+
+        FrameLayout root = new FrameLayout(this);
+        root.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void run() {
+            public void onClick(View v) {
+                closePanel();
             }
         });
-        addChoice(items, actions, "Resolusi", MsaPrefs.UPSCALE, MsaPrefs.UPSCALE_VALUES, MsaPrefs.UPSCALE_LABELS, 1);
-        addChoice(items, actions, "Tampilan", MsaPrefs.ASPECT, MsaPrefs.ASPECT_VALUES, MsaPrefs.ASPECT_LABELS, 0);
-        addChoice(items, actions, "Renderer", MsaPrefs.RENDERER, MsaPrefs.RENDERER_VALUES, MsaPrefs.RENDERER_LABELS, 0);
-        items.add("Tampilkan FPS: " + (fps() ? "Ya" : "Tidak"));
-        actions.add(new Runnable() {
-            @Override
-            public void run() {
-                pending.putBoolean(MsaPrefs.SHOW_FPS, !fps());
-                showMenu();
-            }
-        });
-        items.add("Transparansi tombol: " + Math.round(opacity() * 100f) + "%");
-        actions.add(new Runnable() {
-            @Override
-            public void run() {
-                builder("Transparansi tombol").setItems(OPACITY_LABELS, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int which) {
-                        pending.putFloat(MsaPrefs.OPACITY, OPACITY_VALUES[which]);
-                        d.dismiss();
-                        showMenu();
-                    }
-                }).show();
-            }
-        });
-        items.add("Atur tombol (game dimulai ulang)");
-        actions.add(new Runnable() {
-            @Override
-            public void run() {
-                confirm("controls");
-            }
-        });
-        if (!pending.isEmpty()) {
-            items.add("Terapkan dan mulai ulang game");
-            actions.add(new Runnable() {
-                @Override
-                public void run() {
-                    confirm("restart");
-                }
-            });
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(0x99000000);
+        scroll.setClickable(true);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(12), dp(8), dp(12), dp(8));
+        scroll.addView(list);
+        fill(list);
+        root.addView(scroll, new FrameLayout.LayoutParams(MsaVideo.screen(this)[0] * 2 / 5,
+                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT));
+
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        p.token = decor.getWindowToken();
+        if (Build.VERSION.SDK_INT >= 28) {
+            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
-        items.add("Keluar game");
-        actions.add(new Runnable() {
-            @Override
-            public void run() {
-                confirm("exit");
-            }
-        });
-        menu = builder("Metal Slug Anthology").setItems(items.toArray(new String[0]), new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface d, int which) {
-                d.dismiss();
-                actions.get(which).run();
-            }
-        }).show();
+        root.setSystemUiVisibility(decor.getSystemUiVisibility());
+        getWindowManager().addView(root, p);
+        panel = root;
     }
 
-    private void addChoice(List<String> items, List<Runnable> actions, final String title, final String key,
-                           final String[] values, final String[] labels, int def) {
-        final int cur = MsaPrefs.indexOf(values, value(key, values[def]), def);
-        items.add(title + ": " + labels[cur]);
-        actions.add(new Runnable() {
+    private void closePanel() {
+        if (panel == null) return;
+        getWindowManager().removeViewImmediate(panel);
+        panel = null;
+    }
+
+    private void fill(final LinearLayout list) {
+        list.removeAllViews();
+        TextView title = label("PENGATURAN", 15, 0xFFFFB300);
+        list.addView(title);
+        row(list, "Resolusi", MsaPrefs.UPSCALE_VALUES[upscale], new Step() {
             @Override
-            public void run() {
-                builder(title).setSingleChoiceItems(labels, cur, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int which) {
-                        pending.putString(key, values[which]);
-                        d.dismiss();
-                        showMenu();
-                    }
-                }).show();
+            public void move(int d) {
+                upscale = wrap(upscale + d, MsaPrefs.UPSCALE_VALUES.length);
+                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.UPSCALE, MsaPrefs.UPSCALE_VALUES[upscale]);
             }
         });
+        row(list, "Tampilan", MsaPrefs.ASPECT_VALUES[aspect].startsWith("Auto") ? "Otomatis" : MsaPrefs.ASPECT_VALUES[aspect], new Step() {
+            @Override
+            public void move(int d) {
+                aspect = wrap(aspect + d, MsaPrefs.ASPECT_VALUES.length);
+                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.ASPECT, MsaPrefs.ASPECT_VALUES[aspect]);
+            }
+        });
+        row(list, "Potong tepi", CROP_LABELS[crop], new Step() {
+            @Override
+            public void move(int d) {
+                crop = wrap(crop + d, CROP_VALUES.length);
+                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.CROP, CROP_VALUES[crop]);
+            }
+        });
+        row(list, "Geser gambar", SHIFT_LABELS[shift], new Step() {
+            @Override
+            public void move(int d) {
+                shift = wrap(shift + d, SHIFT_VALUES.length);
+                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.SHIFT, SHIFT_VALUES[shift]);
+            }
+        });
+        row(list, "FPS", FPS_LABELS[fps], new Step() {
+            @Override
+            public void move(int d) {
+                fps = wrap(fps + d, FPS_VALUES.length);
+                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.SHOW_FPS, String.valueOf(fps != 0));
+                if (fps != 0) MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.FPS_POS, FPS_VALUES[fps]);
+            }
+        });
+        row(list, "Tombol", OPACITY_LABELS[opacity], new Step() {
+            @Override
+            public void move(int d) {
+                opacity = wrap(opacity + d, OPACITY_VALUES.length);
+                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.OPACITY, OPACITY_VALUES[opacity]);
+            }
+        });
+        row(list, "Renderer", MsaPrefs.RENDERER_VALUES[renderer], new Step() {
+            @Override
+            public void move(int d) {
+                renderer = wrap(renderer + d, MsaPrefs.RENDERER_VALUES.length);
+                MsaPrefs.saveFromGame(MsaGameActivity.this, MsaPrefs.RENDERER, MsaPrefs.RENDERER_VALUES[renderer]);
+            }
+        });
+        button(list, "Mulai ulang (untuk Renderer)", "restart");
+        button(list, "Atur posisi tombol", "controls");
+        button(list, "Keluar game", "exit");
+        TextView close = label("Tutup", 16, 0xFFFFB300);
+        close.setGravity(Gravity.CENTER);
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closePanel();
+            }
+        });
+        list.addView(close);
+    }
+
+    private interface Step {
+        void move(int d);
+    }
+
+    private static int wrap(int i, int n) {
+        return ((i % n) + n) % n;
+    }
+
+    private void row(final LinearLayout list, String name, String value, final Step step) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(label(name, 14, 0xFFFFFFFF), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        String[] texts = {"‹", value, "›"};
+        for (int i = 0; i < texts.length; i++) {
+            final int d = i == 0 ? -1 : 1;
+            TextView t = label(texts[i], i == 1 ? 14 : 22, i == 1 ? 0xFFFFB300 : 0xFFFFFFFF);
+            t.setGravity(Gravity.CENTER);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    step.move(d);
+                    push();
+                    fill(list);
+                }
+            });
+            r.addView(t, new LinearLayout.LayoutParams(dp(i == 1 ? 90 : 40), ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        list.addView(r);
+    }
+
+    private void button(LinearLayout list, String name, final String action) {
+        TextView t = label(name, 14, 0xFFFFFFFF);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closePanel();
+                confirm(action);
+            }
+        });
+        list.addView(t);
     }
 
     private void confirm(final String action) {
-        builder("Lanjut?")
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Lanjut?")
                 .setMessage("Progres yang belum disimpan akan hilang. Tekan SAVE dulu kalau perlu.")
                 .setPositiveButton("Lanjut", new DialogInterface.OnClickListener() {
                     @Override
@@ -219,7 +347,6 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
                         Intent i = new Intent(MsaGameActivity.this, MsaLauncherActivity.class);
                         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                         i.putExtra(MsaLauncherActivity.EXTRA_ACTION, action);
-                        i.putExtra(MsaLauncherActivity.EXTRA_SETTINGS, pending);
                         removeMenuKey();
                         startActivity(i);
                     }

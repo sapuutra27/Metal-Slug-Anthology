@@ -80,18 +80,7 @@ public class MsaLauncherActivity extends Activity {
         super.onNewIntent(intent);
         String action = intent.getStringExtra(EXTRA_ACTION);
         if (action == null) return;
-        Bundle s = intent.getBundleExtra(EXTRA_SETTINGS);
-        if (s != null) {
-            SharedPreferences.Editor e = prefs.edit();
-            for (String key : s.keySet()) {
-                if (MsaPrefs.SHOW_FPS.equals(key)) e.putBoolean(key, s.getBoolean(key));
-                else if (MsaPrefs.OPACITY.equals(key)) e.putFloat(key, s.getFloat(key));
-                else if (MsaPrefs.UPSCALE.equals(key) || MsaPrefs.ASPECT.equals(key) || MsaPrefs.RENDERER.equals(key)) {
-                    e.putString(key, s.getString(key));
-                }
-            }
-            e.apply();
-        }
+        MsaPrefs.mergeFromGame(this);
         if (action.equals("restart")) playLater();
         else if (action.equals("controls")) startActivityForResult(new Intent(this, MsaControlsActivity.class), REQ_CONTROLS);
     }
@@ -114,6 +103,7 @@ public class MsaLauncherActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        MsaPrefs.mergeFromGame(this);
         refresh();
     }
 
@@ -683,7 +673,7 @@ public class MsaLauncherActivity extends Activity {
                 prefs.getString(MsaPrefs.UPSCALE, "2x"),
                 prefs.getString(MsaPrefs.ASPECT, "Stretch"),
                 prefs.getString(MsaPrefs.RENDERER, "Vulkan"),
-                prefs.getBoolean(MsaPrefs.SHOW_FPS, false) ? "enabled" : "disabled",
+                "disabled",
                 prefs.getBoolean(MsaPrefs.FAST_BOOT, true) ? "enabled" : "disabled");
         if (!writeText(new File(ext, "msa-core-options.cfg"), opt)) return "Gagal menulis opsi core.";
 
@@ -722,13 +712,18 @@ public class MsaLauncherActivity extends Activity {
 
     private String frontendOptions(File ext) {
         StringBuilder s = new StringBuilder();
-        String aspect = prefs.getString(MsaPrefs.ASPECT, "Stretch");
-        boolean stretch = aspect.equals("Stretch");
-        String index = stretch ? "24" : aspect.equals("4:3") ? "0" : aspect.equals("16:9") ? "1" : "22";
-        s.append(line("video_force_aspect", stretch ? "false" : "true"));
-        s.append(line("video_aspect_ratio_auto", index.equals("22") ? "true" : "false"));
-        s.append(line("aspect_ratio_index", index));
-        String[] off = {"menu_enable_widgets", "video_font_enable", "menu_show_start_screen",
+        java.util.Map<String, String> video = MsaVideo.frontend(this,
+                prefs.getString(MsaPrefs.ASPECT, "Stretch"),
+                MsaVideo.fpsPosition(prefs),
+                prefs.getFloat(MsaPrefs.OPACITY, 0.8f),
+                MsaVideo.parse(prefs.getString(MsaPrefs.CROP, "0"), 0),
+                MsaVideo.parse(prefs.getString(MsaPrefs.SHIFT, "0"), 0));
+        for (java.util.Map.Entry<String, String> e : video.entrySet()) {
+            if (e.getKey().equals("input_overlay_opacity")) continue;
+            s.append(line(e.getKey(), e.getKey().equals("video_font_enable") ? "true" : e.getValue()));
+        }
+        s.append(line("video_font_size", "24"));
+        String[] off = {"menu_enable_widgets", "menu_show_start_screen",
                 "bundle_assets_extract_enable", "history_list_enable", "content_runtime_log",
                 "savestate_thread_enable"};
         for (String k : off) s.append(line(k, "false"));
