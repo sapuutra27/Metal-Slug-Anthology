@@ -61,12 +61,26 @@ jobs:
           fi
           java -version
           chmod +x gradlew
-          set -o pipefail
-          ./gradlew assembleAarch64Debug --no-daemon --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log" || {
-            echo "=========== RINGKASAN ERROR ==========="
-            grep -n -A14 -E "What went wrong|FAILURE:|error:" "$GITHUB_WORKSPACE/build.log" | head -80
-            exit 1
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/mirror.gradle" << 'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          allprojects {
+              buildscript { repositories { google(); maven { url mirror } } }
+              repositories { google(); maven { url mirror } }
           }
+          GRADLE
+          set -o pipefail
+          for i in 1 2 3; do
+            if ./gradlew assembleAarch64Debug --no-daemon --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log"; then
+              exit 0
+            fi
+            grep -qE "status code (429|50[0-9])|Read timed out" "$GITHUB_WORKSPACE/build.log" || break
+            echo "Server sibuk, coba lagi ($i/3)"
+            sleep $((i * 60))
+          done
+          echo "=========== RINGKASAN ERROR ==========="
+          grep -n -A14 -E "What went wrong|FAILURE:|error:" "$GITHUB_WORKSPACE/build.log" | head -80
+          exit 1
 
       - name: Collect APKs
         run: |
