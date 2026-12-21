@@ -32,6 +32,11 @@ public class MsaControlsActivity extends Activity {
         super.onCreate(b);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams cut = getWindow().getAttributes();
+            MsaVideo.cutout(cut);
+            getWindow().setAttributes(cut);
+        }
         layout = MsaLayout.load(this);
 
         FrameLayout root = new FrameLayout(this);

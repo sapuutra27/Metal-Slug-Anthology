@@ -50,11 +50,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         loadSettings();
         startRenderer = renderer;
         loadNative();
-        if (Build.VERSION.SDK_INT >= 28) {
-            WindowManager.LayoutParams a = getWindow().getAttributes();
-            a.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(a);
-        }
+        applyCutout();
         super.onCreate(b);
         push();
         sharp = Math.max(0, Math.min(3, MsaVideo.parse(MsaPrefs.get(this).getString("sharp", "0"), 0)));
@@ -65,7 +61,10 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     @Override
     public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus) addMenuKey();
+        if (focus) {
+            applyCutout();
+            addMenuKey();
+        }
     }
 
     @Override
@@ -76,6 +75,14 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         super.onDestroy();
         if (logcat != null) logcat.destroy();
         android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    private void applyCutout() {
+        if (Build.VERSION.SDK_INT < 28) return;
+        WindowManager.LayoutParams a = getWindow().getAttributes();
+        int before = a.layoutInDisplayCutoutMode;
+        MsaVideo.cutout(a);
+        if (a.layoutInDisplayCutoutMode != before) getWindow().setAttributes(a);
     }
 
     private void startLog() {
@@ -113,9 +120,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         p.x = Math.round(l.x[MsaLayout.MENU] * w - p.width / 2f);
         p.y = Math.round(l.y[MsaLayout.MENU] * h - p.height / 2f);
         p.token = decor.getWindowToken();
-        if (Build.VERSION.SDK_INT >= 28) {
-            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-        }
+        MsaVideo.cutout(p);
         View key = new View(this);
         key.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -257,9 +262,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         p.token = decor.getWindowToken();
-        if (Build.VERSION.SDK_INT >= 28) {
-            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-        }
+        MsaVideo.cutout(p);
         root.setSystemUiVisibility(decor.getSystemUiVisibility());
         getWindowManager().addView(root, p);
         panel = root;

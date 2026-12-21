@@ -12,6 +12,11 @@ import java.util.Map;
 final class MsaVideo {
     private MsaVideo() {}
 
+    static void cutout(android.view.WindowManager.LayoutParams p) {
+        if (android.os.Build.VERSION.SDK_INT >= 30) p.layoutInDisplayCutoutMode = 3;
+        else if (android.os.Build.VERSION.SDK_INT >= 28) p.layoutInDisplayCutoutMode = 1;
+    }
+
     static int parse(String v, int fallback) {
         try {
             return Integer.parseInt(v);
