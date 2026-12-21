@@ -69,6 +69,10 @@ final class MsaPrefs {
         }
     }
 
+    static String pending(Context c, String key) {
+        return read(gameFile(c)).getProperty(key);
+    }
+
     static void mergeFromGame(Context c) {
         java.io.File f = gameFile(c);
         if (!f.isFile()) return;

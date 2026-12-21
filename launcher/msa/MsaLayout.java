@@ -50,7 +50,8 @@ final class MsaLayout {
 
     static MsaLayout load(Context c) {
         MsaLayout l = new MsaLayout();
-        String raw = MsaPrefs.get(c).getString(MsaPrefs.LAYOUT, null);
+        String raw = MsaPrefs.pending(c, MsaPrefs.LAYOUT);
+        if (raw == null) raw = MsaPrefs.get(c).getString(MsaPrefs.LAYOUT, null);
         if (raw == null || raw.isEmpty()) return l;
         String[] items = raw.split(";");
         for (String it : items) {
@@ -70,14 +71,18 @@ final class MsaLayout {
     }
 
     void save(Context c) {
+        SharedPreferences.Editor e = MsaPrefs.get(c).edit();
+        e.putString(MsaPrefs.LAYOUT, serialize());
+        e.commit();
+    }
+
+    String serialize() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < COUNT; i++) {
             if (i > 0) sb.append(';');
             sb.append(String.format(Locale.US, "%d,%.4f,%.4f,%.4f,%d", i, x[i], y[i], s[i], v[i] ? 1 : 0));
         }
-        SharedPreferences.Editor e = MsaPrefs.get(c).edit();
-        e.putString(MsaPrefs.LAYOUT, sb.toString());
-        e.commit();
+        return sb.toString();
     }
 
     static float clamp(float a, float lo, float hi) {

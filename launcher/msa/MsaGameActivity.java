@@ -44,6 +44,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private View panel;
     private Process logcat;
     private View menuKey;
+    private View editor;
 
     @Override
     public void onCreate(Bundle b) {
@@ -72,6 +73,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     public void onDestroy() {
         if (autoFit != null) autoFit.stop();
         closePanel();
+        closeEditor(null);
         removeMenuKey();
         super.onDestroy();
         if (logcat != null) logcat.destroy();
@@ -99,7 +101,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     }
 
     private void addMenuKey() {
-        if (menuKey != null) return;
+        if (menuKey != null || editor != null) return;
         View decor = getWindow().getDecorView();
         if (decor.getWindowToken() == null) return;
         DisplayMetrics dm = new DisplayMetrics();
@@ -206,14 +208,46 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         super.surfaceDestroyed(holder);
     }
 
-    @Override
-    public void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req != 77 || !live) return;
-        int[] wh = MsaVideo.screen(this);
-        java.io.File dir = new java.io.File(android.os.Environment.getExternalStorageDirectory(), "MetalSlugAnthology/overlay");
-        if (MsaLayout.load(this).writeOverlay(dir, wh[0], wh[1])) nativeSet("msa_overlay", "1");
+    private void openEditor() {
+        if (isFinishing() || editor != null) return;
+        View decor = getWindow().getDecorView();
+        if (decor.getWindowToken() == null) return;
+        final MsaLayout layout = MsaLayout.load(this);
+        MsaEditor view = new MsaEditor(this, layout, new MsaEditor.Done() {
+            @Override
+            public void close(boolean save) {
+                closeEditor(save ? layout : null);
+            }
+        });
+        view.setBackgroundColor(0x33000000);
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        p.token = decor.getWindowToken();
+        MsaVideo.cutout(p);
+        view.setSystemUiVisibility(decor.getSystemUiVisibility());
         removeMenuKey();
+        if (live) nativeSet("input_overlay_opacity", "0");
+        getWindowManager().addView(view, p);
+        editor = view;
+    }
+
+    private void closeEditor(MsaLayout saved) {
+        if (editor == null) return;
+        getWindowManager().removeViewImmediate(editor);
+        editor = null;
+        if (saved != null) {
+            keep(MsaPrefs.LAYOUT, saved.serialize());
+            int[] wh = MsaVideo.screen(this);
+            File dir = new File(android.os.Environment.getExternalStorageDirectory(), "MetalSlugAnthology/overlay");
+            if (saved.writeOverlay(dir, wh[0], wh[1]) && live) nativeSet("msa_overlay", "1");
+        }
+        if (live) nativeSet("input_overlay_opacity", OPACITY_VALUES[opacity]);
+        addMenuKey();
     }
 
     private int dp(int v) {
@@ -539,7 +573,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
             public void onClick(View v) {
                 closePanel();
                 if (action.equals("controls")) {
-                    startActivityForResult(new Intent(MsaGameActivity.this, MsaControlsActivity.class), 77);
+                    openEditor();
                 } else {
                     confirm(action);
                 }
