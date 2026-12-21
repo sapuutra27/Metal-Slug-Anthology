@@ -40,7 +40,7 @@ if unix.is_file():
         if "path" not in near and "dir" not in near:
             return m.group(0)
         hits += 1
-        return '"' + (m.group(1) or "") + "MetalSlugAnthology/data" + (m.group(2) or "") + '"'
+        return '"' + (m.group(1) or "") + "MetalSlugAnthology" + (m.group(2) or "") + '"'
 
     c2 = re.sub(r'"(%s/)?RetroArch(/[^"\n]*)?"', redirect, c)
     unix.write_text(c2, encoding="utf-8", errors="surrogateescape")

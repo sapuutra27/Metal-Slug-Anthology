@@ -73,6 +73,7 @@ public class MsaLauncherActivity extends Activity {
     private boolean launched;
     private boolean inSetup;
     private boolean acted;
+    private boolean migrated;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -560,9 +561,29 @@ public class MsaLauncherActivity extends Activity {
     }
 
     private File extDir() {
-        if (hasStorage()) return new File(baseDir(), "data");
+        if (hasStorage()) {
+            migrateData();
+            return baseDir();
+        }
         File d = getExternalFilesDir(null);
         return d != null ? d : getFilesDir();
+    }
+
+    private void migrateData() {
+        if (migrated) return;
+        migrated = true;
+        File base = baseDir();
+        File old = new File(base, "data");
+        File[] kids = old.listFiles();
+        if (kids == null) return;
+        for (File k : kids) {
+            File dst = new File(base, k.getName());
+            if (dst.exists()) continue;
+            if (!k.renameTo(dst)) log("Gagal memindahkan " + k.getName());
+        }
+        String[] rest = old.list();
+        if (rest != null && rest.length == 0 && !old.delete()) log("Folder data lama tidak bisa dihapus");
+        log("Isi folder data dipindah ke " + base);
     }
 
     private File logDir() {
@@ -573,7 +594,8 @@ public class MsaLauncherActivity extends Activity {
 
     private void ensureFolders() {
         if (!hasStorage()) return;
-        new File(baseDir(), "data").mkdirs();
+        migrateData();
+        baseDir().mkdirs();
         logDir().mkdirs();
     }
 

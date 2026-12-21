@@ -208,7 +208,7 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         super.onActivityResult(req, res, data);
         if (req != 77 || !live) return;
         int[] wh = MsaVideo.screen(this);
-        java.io.File dir = new java.io.File(android.os.Environment.getExternalStorageDirectory(), "MetalSlugAnthology/data/overlay");
+        java.io.File dir = new java.io.File(android.os.Environment.getExternalStorageDirectory(), "MetalSlugAnthology/overlay");
         if (MsaLayout.load(this).writeOverlay(dir, wh[0], wh[1])) nativeSet("msa_overlay", "1");
         removeMenuKey();
     }

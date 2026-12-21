@@ -76,7 +76,7 @@ The BIOS files are copied for you the first time you press PLAY. After that you 
 | Data | Location |
 |------|----------|
 | App data root | `/storage/emulated/0/MetalSlugAnthology/` |
-| BIOS, saves, save states, configuration | `/storage/emulated/0/MetalSlugAnthology/data/` |
+| BIOS (`system/`), saves, save states, overlay, configuration | directly inside `/storage/emulated/0/MetalSlugAnthology/` |
 | Logs | `/storage/emulated/0/MetalSlugAnthology/logs/` |
 
 If something goes wrong, attach the files from the `logs` folder when reporting the problem.
