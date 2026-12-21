@@ -1,8 +1,12 @@
 name: Build APK
+run-name: ${{ inputs.judul || 'Build APK' }}
 
 on:
   workflow_dispatch:
     inputs:
+      judul:
+        description: Nama build ini, contoh update9 sharpness dan menu baru
+        default: ""
       ra_ref:
         description: RetroArch branch, tag or commit
         default: v1.22.2
