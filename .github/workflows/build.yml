@@ -1,7 +1,9 @@
 name: Build APK
-run-name: ${{ inputs.judul || 'Build APK' }}
+run-name: ${{ inputs.judul || github.event.head_commit.message || 'Build APK' }}
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       judul:
@@ -29,7 +31,7 @@ jobs:
         run: |
           git clone https://github.com/libretro/RetroArch.git ra
           cd ra
-          git checkout "${{ github.event.inputs.ra_ref || 'master' }}"
+          git checkout "${{ github.event.inputs.ra_ref || 'v1.22.2' }}"
           git submodule update --init --depth 1
           echo "RetroArch commit: $(git rev-parse HEAD)" | tee ../BUILD_INFO.txt
 
