@@ -15,7 +15,7 @@ Launcher for one PS2 game: RetroArch `v1.22.2` + ARMSX2 core. Owner: TwentySeven
 ## Rules
 - No comments in code. Java without lambdas or try-with-resources (old Gradle, Java 11).
 - Revisions: send only changed files, whole, in a zip with repo-relative paths.
-- Give an English commit message with every update; it becomes the build name.
+- Give a one-line English commit message (single `-m`, no Co-Authored-By); it becomes the build name.
 - Say what was not compiled or tested.
 
 ## Facts

@@ -189,7 +189,8 @@ public class MsaControlsActivity extends Activity {
         protected void onDraw(Canvas cv) {
             int W = getWidth();
             int H = getHeight();
-            for (int i = 0; i < MsaLayout.COUNT; i++) {
+            for (int k = 0; k < MsaLayout.COUNT; k++) {
+                int i = k == 0 ? MsaLayout.ZONE : k - 1;
                 float size = layout.s[i] * H;
                 boolean on = layout.v[i];
                 MsaLayout.draw(cv, i, layout.x[i] * W, layout.y[i] * H, size, on ? (i == sel ? fillSel : fill) : ghost, line, text);
@@ -201,7 +202,7 @@ public class MsaControlsActivity extends Activity {
             int H = getHeight();
             int best = -1;
             float bestD = Float.MAX_VALUE;
-            for (int i = 0; i < MsaLayout.COUNT; i++) {
+            for (int i = 0; i < MsaLayout.ZONE; i++) {
                 float size = layout.s[i] * H;
                 float r = Math.max(size * 0.8f, 40f);
                 float ddx = px - layout.x[i] * W;
@@ -211,6 +212,11 @@ public class MsaControlsActivity extends Activity {
                     bestD = d;
                     best = i;
                 }
+            }
+            float zone = layout.s[MsaLayout.ZONE] * H;
+            if (best < 0 && Math.abs(px - layout.x[MsaLayout.ZONE] * W) <= zone * 0.6f
+                    && Math.abs(py - layout.y[MsaLayout.ZONE] * H) <= zone * 0.5f) {
+                best = MsaLayout.ZONE;
             }
             return best;
         }
