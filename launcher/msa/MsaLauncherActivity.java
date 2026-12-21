@@ -142,15 +142,8 @@ public class MsaLauncherActivity extends Activity {
 
     private void showSplash() {
         if (splash == null) {
-            FrameLayout f = new FrameLayout(this);
-            f.setBackgroundColor(BG);
-            Bitmap art = loadLogo();
-            if (art != null) {
-                ImageView iv = new ImageView(this);
-                iv.setImageBitmap(art);
-                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                f.addView(iv, new FrameLayout.LayoutParams(dp(280), dp(170), Gravity.CENTER));
-            }
+            View f = new View(this);
+            f.setBackgroundColor(0xFF000000);
             splash = f;
         }
         if (shown != 1) {
@@ -184,9 +177,13 @@ public class MsaLauncherActivity extends Activity {
     private void playLater() {
         android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
         java.util.List<android.app.ActivityManager.RunningAppProcessInfo> list = am.getRunningAppProcesses();
+        boolean killed = false;
         if (list != null) {
             for (android.app.ActivityManager.RunningAppProcessInfo p : list) {
-                if (p.processName.endsWith(":game")) android.os.Process.killProcess(p.pid);
+                if (p.processName.endsWith(":game")) {
+                    android.os.Process.killProcess(p.pid);
+                    killed = true;
+                }
             }
         }
         getWindow().getDecorView().postDelayed(new Runnable() {
@@ -194,7 +191,7 @@ public class MsaLauncherActivity extends Activity {
             public void run() {
                 play();
             }
-        }, 1200);
+        }, killed ? 1200 : 0);
     }
 
     @Override
