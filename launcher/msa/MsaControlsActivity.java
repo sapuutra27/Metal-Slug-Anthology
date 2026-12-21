@@ -111,12 +111,37 @@ public class MsaControlsActivity extends Activity {
         });
         bar.addView(save);
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
-        lp.topMargin = 0;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        final float[] grab = new float[2];
+        bar.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    grab[0] = v.getTranslationX() - e.getRawX();
+                    grab[1] = v.getTranslationY() - e.getRawY();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    v.setTranslationX(grab[0] + e.getRawX());
+                    v.setTranslationY(grab[1] + e.getRawY());
+                }
+                return true;
+            }
+        });
+        final Button group = new Button(this);
+        group.setText("XO: Gabung");
+        group.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                grouped = !grouped;
+                group.setText(grouped ? "XO: Gabung" : "XO: Pisah");
+            }
+        });
+        bar.addView(group);
         root.addView(bar, lp);
         setContentView(root);
         sync();
     }
+
+    private boolean grouped = true;
 
     private void sync() {
         label.setText("Dipilih: " + MsaLayout.NAMES[sel]);
@@ -189,8 +214,14 @@ public class MsaControlsActivity extends Activity {
                 }
                 case MotionEvent.ACTION_MOVE:
                     if (dragging) {
-                        layout.x[sel] = MsaLayout.clamp((e.getX() + dx) / W, 0.02f, 0.98f);
-                        layout.y[sel] = MsaLayout.clamp((e.getY() + dy) / H, 0.02f, 0.98f);
+                        float mx = (e.getX() + dx) / W - layout.x[sel];
+                        float my = (e.getY() + dy) / H - layout.y[sel];
+                        boolean face = grouped && sel >= MsaLayout.CROSS && sel <= MsaLayout.TRIANGLE;
+                        for (int i = 0; i < MsaLayout.COUNT; i++) {
+                            if (i != sel && !(face && i >= MsaLayout.CROSS && i <= MsaLayout.TRIANGLE)) continue;
+                            layout.x[i] = MsaLayout.clamp(layout.x[i] + mx, 0.02f, 0.98f);
+                            layout.y[i] = MsaLayout.clamp(layout.y[i] + my, 0.02f, 0.98f);
+                        }
                         invalidate();
                     }
                     return true;

@@ -118,23 +118,10 @@ final class MsaAutoFit {
             seenBottom = barBottom;
             return;
         }
-        if (barTop < STEP && barBottom < STEP) {
-            verify = false;
-            return;
-        }
-        if (verify) {
-            flipped = !flipped;
-            verify = false;
-            apply(top, bottom);
-            return;
-        }
-        float height = 1f / (bottom - top);
-        float origin = -top * height;
-        float newTop = Math.max(0f, Math.min(MAX_BAR, (barTop - origin) / height));
-        float newBottom = Math.max(1f - MAX_BAR, Math.min(1f, (1f - barBottom - origin) / height));
-        boolean uneven = Math.abs(newTop - (1f - newBottom)) > STEP;
-        apply(newTop, newBottom);
-        verify = uneven;
+        float bar = Math.min(barTop, barBottom);
+        if (bar < STEP) return;
+        float c = Math.min(MAX_BAR, top + bar * (1f - 2f * top));
+        apply(c, 1f - c);
     }
 
     private void apply(float newTop, float newBottom) {

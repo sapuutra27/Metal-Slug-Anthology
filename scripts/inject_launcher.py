@@ -122,6 +122,8 @@ static void msa_apply_one(const char *k, const char *v)
       settings->floats.video_msg_pos_x = (float)atof(v);
    else if (!strcmp(k, "video_message_pos_y"))
       settings->floats.video_msg_pos_y = (float)atof(v);
+   else if (!strcmp(k, "msa_state"))
+      command_event(!strcmp(v, "save") ? CMD_EVENT_SAVE_STATE : CMD_EVENT_LOAD_STATE, NULL);
    else if (!strcmp(k, "input_overlay_opacity"))
    {
       settings->floats.input_overlay_opacity = (float)atof(v);

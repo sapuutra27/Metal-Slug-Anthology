@@ -256,7 +256,23 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
     private void fill(final LinearLayout list) {
         list.removeAllViews();
         list.addView(label("ANDROID OPTIONS", 17, 0xFFFFFFFF));
+        list.addView(label("SAVE STATE", 12, 0xFFFFB300));
+        java.io.File shot = newestShot(new java.io.File(android.os.Environment.getExternalStorageDirectory(), "MetalSlugAnthology/states"), null);
+        if (shot != null) {
+            android.widget.ImageView img = new android.widget.ImageView(this);
+            img.setImageBitmap(android.graphics.BitmapFactory.decodeFile(shot.getPath()));
+            list.addView(img, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(90)));
+        }
+        state(list, "Simpan sekarang", "save");
+        state(list, "Muat save", "load");
         list.addView(label("GRAFIS", 12, 0xFFFFB300));
+        row(list, "Anti aliasing", fxaa ? "Aktif" : "Mati", new Step() {
+            @Override
+            public void move(int d) {
+                fxaa = !fxaa;
+                if (live) nativeSet("armsx2_fxaa", fxaa ? "enabled" : "disabled");
+            }
+        });
         row(list, "Resolusi", MsaPrefs.UPSCALE_VALUES[upscale], new Step() {
             @Override
             public void move(int d) {
@@ -312,6 +328,19 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
         button(list, "Atur posisi & ukuran", "controls");
         list.addView(label("GAME", 12, 0xFFFFB300));
         button(list, "Keluar game", "exit");
+        TextView credits = label("Credits", 14, 0xFFFFFFFF);
+        credits.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closePanel();
+                new AlertDialog.Builder(MsaGameActivity.this, android.R.style.Theme_Material_Dialog_Alert)
+                        .setTitle("Credits")
+                        .setMessage("Android port: TwentySeven\nDiscord: https://discord.gg/3guzzRax\nChannel: https://youtube.com/@saputraa_duatuju\n\nRetroArch: tim libretro\nCore PS2: ARMSX2\nGame: SNK Playmore")
+                        .setPositiveButton("Tutup", null)
+                        .show();
+            }
+        });
+        list.addView(credits);
         TextView close = label("Tutup", 16, 0xFFFFB300);
         close.setGravity(Gravity.CENTER);
         close.setOnClickListener(new View.OnClickListener() {
@@ -321,6 +350,30 @@ public class MsaGameActivity extends __RETRO_ACTIVITY__ {
             }
         });
         list.addView(close);
+    }
+
+    private boolean fxaa;
+
+    private void state(final LinearLayout list, String name, final String action) {
+        TextView t = label(name, 14, 0xFFFFFFFF);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (live) nativeSet("msa_state", action);
+                closePanel();
+            }
+        });
+        list.addView(t);
+    }
+
+    private static java.io.File newestShot(java.io.File dir, java.io.File best) {
+        java.io.File[] files = dir.listFiles();
+        if (files == null) return best;
+        for (java.io.File f : files) {
+            if (f.isDirectory()) best = newestShot(f, best);
+            else if (f.getName().endsWith(".png") && (best == null || f.lastModified() > best.lastModified())) best = f;
+        }
+        return best;
     }
 
     private interface Step {

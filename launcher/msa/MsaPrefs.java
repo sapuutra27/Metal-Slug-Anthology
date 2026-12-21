@@ -13,7 +13,7 @@ final class MsaPrefs {
     static final String SHOW_FPS = "show_fps";
     static final String FAST_BOOT = "fast_boot";
     static final String OPACITY = "opacity";
-    static final String LAYOUT = "layout";
+    static final String LAYOUT = "layout2";
     static final String FPS_POS = "fps_pos";
     static final String CROP = "crop";
     static final String SHIFT = "shift";

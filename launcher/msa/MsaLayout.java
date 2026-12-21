@@ -22,13 +22,13 @@ final class MsaLayout {
             "L1", "L2", "R1", "R2", "Start", "Select", "Save", "Load", "Options"};
 
     static final float[] DEF_X = {0.13f, 0.30f, 0.70f, 0.86f, 0.93f, 0.79f, 0.86f,
-            0.08f, 0.08f, 0.92f, 0.92f, 0.58f, 0.42f, 0.18f, 0.26f, 0.50f};
+            0.08f, 0.08f, 0.92f, 0.92f, 0.58f, 0.42f, 0.35f, 0.65f, 0.50f};
     static final float[] DEF_Y = {0.68f, 0.80f, 0.80f, 0.84f, 0.69f, 0.69f, 0.54f,
-            0.30f, 0.14f, 0.30f, 0.14f, 0.09f, 0.09f, 0.09f, 0.09f, 0.09f};
+            0.30f, 0.14f, 0.30f, 0.14f, 0.93f, 0.93f, 0.93f, 0.93f, 0.93f};
     static final float[] DEF_S = {0.34f, 0.24f, 0.24f, 0.15f, 0.15f, 0.15f, 0.15f,
             0.11f, 0.11f, 0.11f, 0.11f, 0.09f, 0.09f, 0.09f, 0.09f, 0.09f};
     static final boolean[] DEF_V = {true, false, false, true, true, true, true,
-            true, true, true, true, true, true, true, true, true};
+            true, true, true, true, true, true, false, false, true};
 
     final float[] x = new float[COUNT];
     final float[] y = new float[COUNT];
@@ -116,9 +116,18 @@ final class MsaLayout {
                 for (int d = 0; d < 4; d++) {
                     cv.save();
                     cv.rotate(d * 90f, cx, cy);
-                    RectF r = new RectF(cx - arm / 2, cy - h, cx + arm / 2, cy - arm / 2 - gap + arm * 0.1f);
-                    cv.drawRoundRect(r, rad, rad, base);
-                    cv.drawRoundRect(r, rad, rad, ring);
+                    Path k = new Path();
+                    k.moveTo(cx - arm / 2 + rad, cy - h);
+                    k.lineTo(cx + arm / 2 - rad, cy - h);
+                    k.quadTo(cx + arm / 2, cy - h, cx + arm / 2, cy - h + rad);
+                    k.lineTo(cx + arm / 2, cy - arm * 0.62f);
+                    k.lineTo(cx, cy - gap * 2);
+                    k.lineTo(cx - arm / 2, cy - arm * 0.62f);
+                    k.lineTo(cx - arm / 2, cy - h + rad);
+                    k.quadTo(cx - arm / 2, cy - h, cx - arm / 2 + rad, cy - h);
+                    k.close();
+                    cv.drawPath(k, base);
+                    cv.drawPath(k, ring);
                     float ty = cy - h + size * 0.07f;
                     Path a = new Path();
                     a.moveTo(cx, ty);
@@ -134,7 +143,7 @@ final class MsaLayout {
             case STICK_R: {
                 cv.drawCircle(cx, cy, h, base);
                 cv.drawCircle(cx, cy, h, ring);
-                cv.drawCircle(cx, cy, h * 0.45f, solid(0xFFFFFFFF, 90, fade));
+                if (size > 0 && text != null) cv.drawCircle(cx, cy, h * 0.45f, solid(0xFFFFFFFF, 90, fade));
                 break;
             }
             case CROSS:
@@ -170,6 +179,11 @@ final class MsaLayout {
                 RectF r = new RectF(cx - w / 2, cy - hh / 2, cx + w / 2, cy + hh / 2);
                 cv.drawRoundRect(r, hh / 2, hh / 2, base);
                 cv.drawRoundRect(r, hh / 2, hh / 2, ring);
+                if (i == MENU) {
+                    Paint bar = stroke(0xFFFFFFFF, 220, hh * 0.09f, fade);
+                    for (int k = -1; k <= 1; k++) cv.drawLine(cx - hh * 0.35f, cy + k * hh * 0.22f, cx + hh * 0.35f, cy + k * hh * 0.22f, bar);
+                    break;
+                }
                 text.setTextSize(hh * 0.46f);
                 text.setAlpha(Math.round(220 * fade));
                 cv.drawText(NAMES[i].toUpperCase(Locale.US), cx, cy + hh * 0.17f, text);
@@ -207,6 +221,10 @@ final class MsaLayout {
         return String.format(Locale.US, "overlay0_desc%d = \"%s,%.5f,%.5f,%s,%.5f,%.5f\"\n", n, input, cx, cy, shape, hx, hy);
     }
 
+    private static String extra(int n, String key, String value) {
+        return "overlay0_desc" + n + "_" + key + " = " + value + "\n";
+    }
+
     boolean writeOverlay(File dir, int screenW, int screenH) {
         int W = Math.max(screenW, screenH);
         int H = Math.min(screenW, screenH);
@@ -226,27 +244,29 @@ final class MsaLayout {
                 float size = s[i] * H;
                 float cx = x[i] * W;
                 float cy = y[i] * H;
-                draw(cv, i, cx, cy, size, fill, line, text);
+                draw(cv, i, cx, cy, size, fill, line, i == STICK_L || i == STICK_R ? null : text);
                 float nx = x[i];
                 float ny = y[i];
                 float hw = (size / 2f) / W;
                 float hh = (size / 2f) / H;
                 switch (i) {
                     case DPAD: {
-                        float off = size / 3f;
-                        float ox = off / W;
-                        float oy = off / H;
-                        float ah = (size / 6f);
-                        d.append(desc(n++, "up", nx, ny - oy, "rect", ah * 1.1f / W, ah * 1.4f / H));
-                        d.append(desc(n++, "down", nx, ny + oy, "rect", ah * 1.1f / W, ah * 1.4f / H));
-                        d.append(desc(n++, "left", nx - ox, ny, "rect", ah * 1.4f / W, ah * 1.1f / H));
-                        d.append(desc(n++, "right", nx + ox, ny, "rect", ah * 1.4f / W, ah * 1.1f / H));
+                        d.append(extra(n, "range_mod", "1.8"));
+                        d.append(desc(n++, "dpad_area", nx, ny, "rect", hw, hh));
                         break;
                     }
                     case STICK_L:
+                        d.append(extra(n, "overlay", "knob.png"));
+                        d.append(extra(n, "movable", "true"));
+                        d.append(extra(n, "range_mod", "2.0"));
+                        d.append(extra(n, "saturate_pct", "0.65"));
                         d.append(desc(n++, "analog_left", nx, ny, "radial", hw, hh));
                         break;
                     case STICK_R:
+                        d.append(extra(n, "overlay", "knob.png"));
+                        d.append(extra(n, "movable", "true"));
+                        d.append(extra(n, "range_mod", "2.0"));
+                        d.append(extra(n, "saturate_pct", "0.65"));
                         d.append(desc(n++, "analog_right", nx, ny, "radial", hw, hh));
                         break;
                     case CROSS:
@@ -273,6 +293,15 @@ final class MsaLayout {
                         break;
                     }
                 }
+            }
+            Bitmap knob = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
+            new Canvas(knob).drawCircle(128, 128, 58, solid(0xFFFFFFFF, 150, 1f));
+            FileOutputStream fk = new FileOutputStream(new File(dir, "knob.png"));
+            try {
+                knob.compress(Bitmap.CompressFormat.PNG, 100, fk);
+            } finally {
+                fk.close();
+                knob.recycle();
             }
             File png = new File(dir, "msa_ps2.png");
             FileOutputStream fo = new FileOutputStream(png);

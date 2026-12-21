@@ -76,6 +76,12 @@ public class MsaLauncherActivity extends Activity {
     }
 
     @Override
+    protected void onPostCreate(Bundle b) {
+        super.onPostCreate(b);
+        if (b == null && getIntent().getStringExtra(EXTRA_ACTION) == null && setupStep() >= 3) playLater();
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         String action = intent.getStringExtra(EXTRA_ACTION);
@@ -723,6 +729,7 @@ public class MsaLauncherActivity extends Activity {
             s.append(line(e.getKey(), e.getKey().equals("video_font_enable") ? "true" : e.getValue()));
         }
         s.append(line("video_font_size", "24"));
+        s.append(line("savestate_thumbnail_enable", "true"));
         String[] off = {"menu_enable_widgets", "menu_show_start_screen",
                 "bundle_assets_extract_enable", "history_list_enable", "content_runtime_log",
                 "savestate_thread_enable"};
