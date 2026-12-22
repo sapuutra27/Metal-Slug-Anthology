@@ -35,6 +35,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.armsx2.ui.emulation.EmulationMenuViewModel
+import com.armsx2.ui.touch.TouchControls
 import com.armsx2.R
 import com.armsx2.runtime.MainActivityRuntime
 import com.armsx2.ui.InGameOverlay
@@ -50,8 +53,9 @@ private val Cream = Color(0xFFF4E9C8)
 @Composable
 fun MsaPauseMenu() {
     var confirmExit by remember { mutableStateOf(false) }
+    var settings by remember { mutableStateOf(false) }
     val slot = MainActivityRuntime.currentSaveSlot.value
-    BackHandler { InGameOverlay.toggle() }
+    BackHandler { if (settings) settings = false else InGameOverlay.toggle() }
     Box(
         Modifier.fillMaxSize().background(Color(0xCC000000)).clickable(enabled = false) {},
         contentAlignment = Alignment.Center,
@@ -68,35 +72,92 @@ fun MsaPauseMenu() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("MISSION PAUSE", color = Gold, fontSize = 26.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
+            Text(if (settings) "PENGATURAN" else "MISSION PAUSE", color = Gold, fontSize = 26.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
             Box(
                 Modifier.fillMaxWidth().height(6.dp)
                     .background(Brush.horizontalGradient(List(24) { if (it % 2 == 0) Gold else Dark })),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Plate("LANJUTKAN", R.drawable.msa_jump, Red, Modifier.weight(1f)) { InGameOverlay.toggle() }
-                Plate("ATUR TOMBOL", R.drawable.msa_weapon, Olive, Modifier.weight(1f)) { InGameOverlay.editTouchLayout() }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Plate("SIMPAN", R.drawable.msa_fire, Olive, Modifier.weight(1f)) { MainActivityRuntime.instance?.saveState() }
-                Plate("MUAT", R.drawable.msa_bomb, Olive, Modifier.weight(1f)) {
-                    MainActivityRuntime.instance?.loadState { InGameOverlay.toggle() }
+            if (settings) {
+                Options { settings = false }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Plate("LANJUTKAN", R.drawable.msa_jump, Red, Modifier.weight(1f)) { InGameOverlay.toggle() }
+                    Plate("ATUR TOMBOL", R.drawable.msa_weapon, Olive, Modifier.weight(1f)) { InGameOverlay.editTouchLayout() }
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Step("<") { MainActivityRuntime.currentSaveSlot.value = (slot + 9) % 10 }
-                Text("SLOT $slot", color = Cream, fontSize = 16.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 18.dp))
-                Step(">") { MainActivityRuntime.currentSaveSlot.value = (slot + 1) % 10 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Plate("PENGATURAN", R.drawable.msa_alt_fire, Olive, Modifier.weight(1f)) {
-                    WindowImpl.openInGameScreen(InGameScreen.Settings)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Plate("SIMPAN", R.drawable.msa_fire, Olive, Modifier.weight(1f)) { MainActivityRuntime.instance?.saveState() }
+                    Plate("MUAT", R.drawable.msa_bomb, Olive, Modifier.weight(1f)) {
+                        MainActivityRuntime.instance?.loadState { InGameOverlay.toggle() }
+                    }
                 }
-                Plate(if (confirmExit) "YAKIN KELUAR?" else "KELUAR", null, Red, Modifier.weight(1f)) {
-                    if (confirmExit) MainActivityRuntime.exitApp() else confirmExit = true
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Step("<") { MainActivityRuntime.currentSaveSlot.value = (slot + 9) % 10 }
+                    Text("SLOT $slot", color = Cream, fontSize = 16.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 18.dp))
+                    Step(">") { MainActivityRuntime.currentSaveSlot.value = (slot + 1) % 10 }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Plate("PENGATURAN", R.drawable.msa_alt_fire, Olive, Modifier.weight(1f)) {
+                        settings = true
+                    }
+                    Plate(if (confirmExit) "YAKIN KELUAR?" else "KELUAR", null, Red, Modifier.weight(1f)) {
+                        if (confirmExit) MainActivityRuntime.exitApp() else confirmExit = true
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Options(onBack: () -> Unit) {
+    val model: EmulationMenuViewModel = viewModel()
+    val output = InGameOverlay.settingsState.value.output
+    val renderers = listOf("vulkan" to "Vulkan", "opengl" to "OpenGL", "software" to "Software")
+    val scales = listOf(0.75f, 1f, 1.5f, 2f, 3f)
+    val screens = listOf("Penuh", "Otomatis", "4:3", "16:9")
+    val opacities = listOf(0.3f, 0.55f, 0.8f, 1f)
+    val renderer = renderers.indexOfFirst { it.first == output.renderer }
+    val opacity = TouchControls.opacity.floatValue
+    val haptics = TouchControls.touchHaptics.value
+    val fps = InGameOverlay.osdMode.value != InGameOverlay.OsdMode.Off
+    Option("RENDERER", renderers.getOrNull(renderer)?.second ?: "Otomatis") {
+        model.setRenderer(renderers[(renderer + 1) % renderers.size].first)
+    }
+    Option("RESOLUSI", "${output.upscaleFloat}x") {
+        model.setUpscale(scales.firstOrNull { it > output.upscaleFloat } ?: scales.first())
+    }
+    Option("LAYAR", screens.getOrNull(output.aspectRatio) ?: "Lainnya") {
+        model.setAspectRatio((output.aspectRatio + 1) % screens.size)
+    }
+    Option("TOMBOL TERLIHAT", "${(opacity * 100).toInt()}%") {
+        TouchControls.setOpacity(opacities.firstOrNull { it > opacity + 0.01f } ?: opacities.first())
+    }
+    Option("GETAR", if (haptics) "On" else "Off") { TouchControls.setTouchHaptics(!haptics) }
+    Option("INFO FPS", if (fps) "On" else "Off") {
+        InGameOverlay.setOsdMode(if (fps) InGameOverlay.OsdMode.Off else InGameOverlay.OsdMode.Min)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Plate("KEMBALI", null, Red, Modifier.weight(1f), onBack)
+        Plate("LANJUTAN", null, Olive, Modifier.weight(1f)) {
+            WindowImpl.openInGameScreen(InGameScreen.Settings)
+        }
+    }
+}
+
+@Composable
+private fun Option(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clip(CutCornerShape(8.dp))
+            .background(Olive)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Cream, fontSize = 14.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+        Text(value, color = Gold, fontSize = 15.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
     }
 }
 

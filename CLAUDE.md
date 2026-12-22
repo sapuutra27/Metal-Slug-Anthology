@@ -69,6 +69,7 @@ Stages:
 `scripts/patch_ui.py`: `launcher/menu/MsaPauseMenu.kt` replaces the ARMSX2 pause menu; emulation orientation forced to sensor landscape. The Settings screen is still ARMSX2's. [done, untested]
 
 ## Changelog
+- 2026-12-22: 0.11.0 own settings page inside the pause menu (renderer, resolution, screen, button opacity, vibration, FPS); "Lanjutan" still opens the ARMSX2 screen. Not compiled or tested.
 - 2026-12-22: 0.10.0 own pause menu and forced landscape. Patch run against the pinned source; Gradle build not run.
 - 2026-12-22: 0.9.0 touch controls (tasks above). Patch script run against the pinned ARMSX2 source; Gradle build not run.
 - 2026-12-22: added `controls/` PNGs (256 px, `dpad_base` 768 px). Not wired into the app yet.
