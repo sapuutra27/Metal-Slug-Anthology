@@ -191,5 +191,46 @@ if text[rest] == "{":
 text = text[:start] + "        if (false) {\n" + text[start:end + 1] + "\n        }" + text[end + 1:]
 menu.write_text(text, encoding="utf-8")
 
+def drop_stmt(path, call, key=None):
+    text = path.read_text(encoding="utf-8")
+    head = re.escape(call) + (re.escape('(str("%s")' % key) if key else r"\(")
+    m = re.search(r"(?m)^[ \t]*" + head, text)
+    if not m:
+        fail("pernyataan tidak ditemukan di %s: %s %s" % (path.name, call, key or ""))
+    start = m.start()
+    end = match_end(text, text.index("(", m.start()))
+    rest = end + 1
+    while text[rest] in " \t":
+        rest += 1
+    if text[rest] == "{":
+        end = match_end(text, rest, "{", "}")
+    chunk = text[start:end + 1]
+    if chunk.count("{") != chunk.count("}") or chunk.count("(") != chunk.count(")"):
+        fail("blok yang dihapus tidak seimbang: %s %s" % (call, key or ""))
+    tail = end + 1
+    if text[tail:tail + 1] == "\n":
+        tail += 1
+    path.write_text(text[:start] + text[tail:], encoding="utf-8")
+
+ui = main / "java/com/armsx2/ui"
+renderer = ui / "settings/RendererTab.kt"
+for key in ("renderer.section.displayEffects", "renderer.section.overlayArt", "renderer.section.blendingAdvanced"):
+    drop_stmt(renderer, "CollapsibleSection", key)
+drop_stmt(ui / "settings/PerformanceTab.kt", "CollapsibleSection", "perf.advancedSpeedhacks.title")
+fixes = ui / "settings/FixesTab.kt"
+for key in ("fixes.section.display", "fixes.section.software"):
+    drop_stmt(fixes, "CollapsibleSection", key)
+for call in ("GameDbSection", "RecompilerSection", "MemorySection", "PineSection"):
+    drop_stmt(fixes, call)
+drop_stmt(ui / "settings/AudioTab.kt", "MicrophoneSection")
+pad = ui / "settings/PadTab.kt"
+for call in ("MacrosSection", "ArcadeControlsSection", "GyroSection", "UsbDeviceSection", "GestureControlSection"):
+    drop_stmt(pad, call)
+drop_stmt(pad, "CollapsibleSection", "pad.section.padProfiles")
+menu = ui / "emulation/EmulationMenuScreen.kt"
+for key in ("renderer.section.texturePacks", "patches.dialog.patchesAndCheats", "tab.skins", "tab.hotkeys", "pad.preview.title"):
+    drop_stmt(menu, "CompactAction", key)
+drop_stmt(menu, "SectionCard", "tab.recompiler")
+
 print("apply_armsx2 selesai")
 PY
