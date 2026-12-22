@@ -78,12 +78,13 @@ public final class MsaBootActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (!isTaskRoot()) {
+        boolean setup = getIntent().hasExtra("setup");
+        if (!setup && !isTaskRoot()) {
             finish();
             return;
         }
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (ready()) {
+        if (!setup && ready()) {
             launch();
             return;
         }
@@ -127,6 +128,7 @@ public final class MsaBootActivity extends Activity {
         if (launching) return;
         launching = true;
         MsaCrash.note("mulai game: " + iso().getAbsolutePath());
+        pinDataRoot();
         Intent i = new Intent();
         i.setClassName(getPackageName(), "com.armsx2.Main");
         i.setAction(Intent.ACTION_VIEW);
@@ -134,6 +136,18 @@ public final class MsaBootActivity extends Activity {
         startActivity(i);
         finish();
         overridePendingTransition(0, 0);
+    }
+
+    private void pinDataRoot() {
+        SharedPreferences core = getSharedPreferences("ARMSX2", MODE_PRIVATE);
+        if (core.getString("systemDir", null) != null) return;
+        File root = new File(Environment.getExternalStorageDirectory(), "MetalSlugAnthology/data");
+        if (!root.isDirectory() && !root.mkdirs()) {
+            MsaCrash.note("folder data gagal dibuat: " + root.getAbsolutePath());
+            return;
+        }
+        core.edit().putString("systemDir", root.getAbsolutePath()).commit();
+        MsaCrash.note("folder data: " + root.getAbsolutePath());
     }
 
     private Button button(LinearLayout root, String text, View.OnClickListener listener) {
