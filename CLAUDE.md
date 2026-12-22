@@ -60,12 +60,13 @@ Stages:
 4. [done, untested] Delete the RetroArch parts: `launcher/msa/*` (except `MsaCrash`), `scripts/inject_launcher.py`, `scripts/apply.sh`, `overlay/`, `tools/make_overlay.py`, `core/armsx2_libretro_android.so`.
 
 ## Touch controls (requested 2026-12-22)
-1. [done] Button art in `controls/` (sliced from the owner's sheet). Square = fire, Circle = bomb, Cross = jump, Triangle = weapon switch, R1 = alt fire. No `dpad_center` art; `dpad_base` is composed from the four arrows.
-2. [waiting for ARMSX2 `com/armsx2` sources and `res` at the pinned commit] Use the art in the overlay.
-3. [waiting] Default layout: show L1 L2 R1 R2, D-pad, Select, Start, Pause, Triangle, Circle, Cross, Square. Hide L3, R3 and both sticks. Pause at the bottom, in line with Select and Start.
-4. [waiting] Option to group the four face buttons so they move and resize together.
+`scripts/patch_controls.py` (run by `apply_armsx2.sh`). Square = fire, Circle = bomb, Cross = jump, Triangle = weapon switch, R1 = alt fire.
+1. [done, untested] Art from `controls/` for the face buttons, R1, D-pad arms and sticks. `dpad_base` is unused.
+2. [done, untested] Default layout: L1 L2 R1 R2, D-pad, Select, Start, Pause, four face buttons. L3, R3 and both sticks hidden. Pause in line with Select and Start. Saved layouts keep the old positions until Reset then Save in the editor.
+3. [done, untested] Editor chip "Gabung Aksi": move and resize the four face buttons together.
 
 ## Changelog
+- 2026-12-22: 0.9.0 touch controls (tasks above). Patch script run against the pinned ARMSX2 source; Gradle build not run.
 - 2026-12-22: added `controls/` PNGs (256 px, `dpad_base` 768 px). Not wired into the app yet.
 - 2026-12-22: stage 3b (0.8.0). `apply_armsx2.sh` trims inside the kept tabs with `drop_stmt`, which removes a call and its trailing lambda and fails the build if the call is missing or the removed block is unbalanced. Removed: Renderer display effects, overlay art, blending advanced; Performance advanced speedhacks; Advanced display fixes, software fixes, GameDB section, recompiler, memory, PINE; Audio microphone; Controls macros, arcade, gyro, USB devices, gesture, pad profiles; in-game menu texture packs, patches, skins, hotkeys, controller preview, recompiler card. Kept: Renderer display/resolution and textures/filtering, speedhacks, upscaling and hardware fixes, GameDB fixes (fast boot), analog sticks, button mapping, rumble, on-screen controls. Per-button Hide/Show already exists in ARMSX2 (touch editor, select a button, chip Hide). Patch script run against the ARMSX2 source with a brace balance check; Gradle build not run.
 - 2026-12-22: plan B stage 4 (0.7.0). Removed the RetroArch launcher (`launcher/msa/*`), `scripts/apply.sh`, `scripts/inject_launcher.py`, `overlay/`, `tools/make_overlay.py` and `core/armsx2_libretro_android.so`. `MsaCrash` and `MsaFileBrowser` moved to `launcher/armsx2/` with package `com.armsx2.msa`; `apply_armsx2.sh` copies every file there. README rewritten for the ARMSX2 base. Tasks 1 to 9 above belonged to the RetroArch overlay and are closed by the swap. Patch script run against the ARMSX2 source only; Gradle build not run.
