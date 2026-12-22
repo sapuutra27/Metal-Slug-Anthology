@@ -235,3 +235,4 @@ drop_stmt(menu, "SectionCard", "tab.recompiler")
 print("apply_armsx2 selesai")
 PY
 python3 "$REPO_DIR/scripts/patch_controls.py" "$SRC" "$REPO_DIR"
+python3 "$REPO_DIR/scripts/patch_ui.py" "$SRC" "$REPO_DIR"
