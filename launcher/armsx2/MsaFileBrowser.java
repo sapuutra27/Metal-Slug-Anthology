@@ -1,4 +1,4 @@
-package com.retroarch.msa;
+package com.armsx2.msa;
 
 import android.app.AlertDialog;
 import android.content.Context;

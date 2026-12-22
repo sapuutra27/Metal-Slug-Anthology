@@ -1,17 +1,14 @@
 # Metal Slug Anthology (Android)
 
-Launcher for Metal Slug Anthology (PS2): RetroArch `v1.22.2` with the ARMSX2 core (`core/armsx2_libretro_android.so`, committed in the repo, ISO + PS2 BIOS). Single engine, no engine choice. Owner: TwentySeven. Talk in Indonesian.
+Launcher for Metal Slug Anthology (PS2): the ARMSX2 Android app (built from source at a pinned commit) with a minimal boot launcher; ISO and PS2 BIOS come from the user. Owner: TwentySeven. Talk in Indonesian.
 
 ## Layout
-- `launcher/msa/` Java sources, injected into RetroArch at build time
-  - `MsaLauncherActivity` setup, settings, writes RetroArch config, auto-starts the game
-  - `MsaGameActivity` game screen (process `:game`), right-side options panel, live settings via `nativeSet`
-  - `MsaLayout` draws the touch overlay PNG and cfg; `MsaControlsActivity` edits it
-  - `MsaAutoFit` crops black bars (`custom_viewport_y` counts from the BOTTOM)
-  - `MsaVideo`, `MsaPrefs`, `MsaFileBrowser`
-  - `MsaCrash` writes `/sdcard/MetalSlugAnthology/msacrash.log` (Java crashes, plus native crash / ANR / killed-by-system from `ApplicationExitInfo` on Android 11+, and lifecycle notes of the game activity)
-- `scripts/apply.sh`, `scripts/inject_launcher.py` patch RetroArch (manifest, C code in `runloop.c`)
-- `.github/workflows/build.yml` builds on every push to `main`; APK name follows `VERSION`
+- `launcher/armsx2/` Java sources copied into the ARMSX2 Android app at build time (package `com.armsx2.msa`)
+  - `MsaBootActivity` launcher: storage permission, ISO and BIOS pick, pins the data folder, starts `com.armsx2.Main`; also hooks `MsaCrash` and lifecycle notes into the Application
+  - `MsaCrash` writes `/sdcard/MetalSlugAnthology/msacrash.log` (Java crashes, plus native crash / ANR / killed-by-system from `ApplicationExitInfo` on Android 11+, and lifecycle notes)
+  - `MsaFileBrowser` simple file and folder picker
+- `scripts/apply_armsx2.sh` patches the ARMSX2 source (manifest, icon, application hook, menu trimming); every patch fails the build if its anchor is missing
+- `.github/workflows/build.yml` clones ARMSX2 at a pinned commit and builds on every push to `main`; APK name follows `VERSION`
 
 ## Rules
 - No comments in code. Java without lambdas or try-with-resources (old Gradle, Java 11).
@@ -29,8 +26,8 @@ Launcher for Metal Slug Anthology (PS2): RetroArch `v1.22.2` with the ARMSX2 cor
 
 ## Facts
 - Game runs on Android, user pushes from Termux (`~/msa`).
-- Log: `/sdcard/MetalSlugAnthology/logs/MetalSlugAnthology.log`; crash log: `/sdcard/MetalSlugAnthology/msacrash.log` (falls back to the app's external files dir if /sdcard is not writable; rotates to `.old` at 512 KB)
-- Renderer Vulkan fixes the blue tearing seen with OpenGL; it needs `.slang` shaders.
+- Emulator logs: app external files dir `logs/` (ARMSX2 `session.log`); crash log: `/sdcard/MetalSlugAnthology/msacrash.log` (falls back to the app's external files dir if /sdcard is not writable; rotates to `.old` at 512 KB)
+- Data folder is pinned to `/sdcard/MetalSlugAnthology/data`; the ARMSX2 core settings live there.
 
 ## Working agreement
 - Do the tasks one at a time (save quota), then wait for the user to test.
@@ -60,9 +57,10 @@ Stages:
 1. [done, untested] `MsaCrash` and `msacrash.log` (works on the old base and is portable to the new one).
 2. [done, untested] `scripts/apply_armsx2.sh` + new `build.yml`: clone ARMSX2 at a pinned commit, set applicationId `com.twsvn.msanthology`, name, icon, version from `VERSION`; boot straight into the saved ISO with the pause-on-return behaviour; ISO/BIOS setup screen reduced to the minimum; hook `MsaCrash` into the new Application.
 3. [done, untested] Trim settings to the essentials: renderer (Vulkan/OpenGL/Software), upscale, aspect ratio, FPS counter, fast boot, touch controls editor, vibration toggle. Drop remote play, achievements, USB/EyeToy, arcade, Discord, patches UI.
-4. [todo] Delete the RetroArch parts: `launcher/msa/*` (except `MsaCrash`), `scripts/inject_launcher.py`, `scripts/apply.sh`, `overlay/`, `tools/make_overlay.py`, `core/armsx2_libretro_android.so`.
+4. [done, untested] Delete the RetroArch parts: `launcher/msa/*` (except `MsaCrash`), `scripts/inject_launcher.py`, `scripts/apply.sh`, `overlay/`, `tools/make_overlay.py`, `core/armsx2_libretro_android.so`.
 
 ## Changelog
+- 2026-12-22: plan B stage 4 (0.7.0). Removed the RetroArch launcher (`launcher/msa/*`), `scripts/apply.sh`, `scripts/inject_launcher.py`, `overlay/`, `tools/make_overlay.py` and `core/armsx2_libretro_android.so`. `MsaCrash` and `MsaFileBrowser` moved to `launcher/armsx2/` with package `com.armsx2.msa`; `apply_armsx2.sh` copies every file there. README rewritten for the ARMSX2 base. Tasks 1 to 9 above belonged to the RetroArch overlay and are closed by the swap. Patch script run against the ARMSX2 source only; Gradle build not run.
 - 2026-12-22: plan B stage 3 (0.6.0). `apply_armsx2.sh` now also: removes drawer rows (achievements, boot BIOS, launch file, setup, BIOS manager, patches, textures, arcade, news, friends, remote play, underclocking, about, links, bug report) and the whole about section; settings tabs kept are Performance, Graphics, Audio, Controls, On-Screen, Advanced (default tab Graphics); hides the in-game Achievements tab and the Friends/remote-play header button (code stays, only unreachable from UI). `MsaBootActivity` sets pref `systemDir` to `/sdcard/MetalSlugAnthology/data` before the first launch (saves survive uninstall) and a long-press app shortcut "Ganti ISO / BIOS" reopens its setup screen. Not trimmed inside the kept tabs. Patch script run against the ARMSX2 source only; Gradle build not run.
 - 2026-12-21: plan B stage 2 (0.5.0). `build.yml` now builds ARMSX2 pinned at `cfc31261f047a79147de508d16b574cca1b7b891` (`assembleGithubRelease`). New `launcher/armsx2/MsaBootActivity.java` (ISO + BIOS setup, then starts `com.armsx2.Main` with extra `path`; ARMSX2 `adoptPreparedSetup` skips its wizard) and `scripts/apply_armsx2.sh`, which reuses `launcher/msa/MsaCrash.java` and `MsaFileBrowser.java` (stage 4 must keep or move both). Signing key is kept in the Actions cache (`msa-debug-keystore-v1`), lost if unused for 7 days. Old 0.4.x must be uninstalled first. Saves live in app-private storage. No way to change the ISO once set, except clearing app data. The script was run against the ARMSX2 source; Gradle build not run.
 - 2026-12-21: plan B stage 1. New `launcher/msa/MsaCrash.java` and hooks in `MsaGameActivity` (`onCreate`, focus change, `onDestroy`) and `MsaLauncherActivity.onCreate`. Native crashes show as printable strings pulled from the system trace (library and function names), not a full tombstone. `javac` was not available here: only brace and paren balance was checked. Not compiled or tested.

@@ -22,12 +22,11 @@ def patch(path, old, new):
 
 dest = main / "java/com/armsx2/msa"
 dest.mkdir(parents=True, exist_ok=True)
-shutil.copy(repo / "launcher/armsx2/MsaBootActivity.java", dest)
-for name in ("MsaCrash.java", "MsaFileBrowser.java"):
-    text = (repo / "launcher/msa" / name).read_text(encoding="utf-8")
-    if "package com.retroarch.msa;" not in text:
-        fail("package tidak ditemukan di " + name)
-    (dest / name).write_text(text.replace("package com.retroarch.msa;", "package com.armsx2.msa;"), encoding="utf-8")
+sources = sorted((repo / "launcher/armsx2").glob("*.java"))
+if not sources:
+    fail("launcher/armsx2 kosong")
+for src in sources:
+    shutil.copy(src, dest)
 
 icon = repo / "branding/ic_launcher.png"
 if not icon.is_file():
